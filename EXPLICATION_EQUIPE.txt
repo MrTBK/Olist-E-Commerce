@@ -12,7 +12,7 @@ On a construit une solution Business Intelligence complete sur Olist, une
 marketplace bresilienne (99 441 commandes, 2016-2018, 9 fichiers CSV officiels).
 
 Le projet couvre toute la chaine BI :
-1. Telechargement des 9 CSV officiels Olist (1 550 926 lignes brutes).
+1. Telechargement des 9 CSV officiels Olist (1 550 922 lignes brutes).
 2. Nettoyage et audit qualite (Python ETL + scripts Power Query M).
 3. Modele dimensionnel en constellation (6 dimensions + 4 faits + 1 prevision).
 4. Projet Power BI complet : powerbi/Olist_BI.pbip (45 mesures DAX, 5 pages,

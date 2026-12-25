@@ -1,4 +1,4 @@
-/* Olist E-Commerce BI — DAX measures (45 measures, lint-clean)
+/* Olist E-Commerce BI — DAX measures (47 measures, lint-clean)
    Rules: single-quote tables on columns, never qualify measures, use DIVIDE(..., BLANK()).
    Source of truth synced with powerbi/Olist_BI.SemanticModel/definition/tables/_Measures.tmdl. */
 
@@ -155,6 +155,12 @@ CALCULATE (
 Avg Review Score =
 AVERAGE ( 'Fact_Reviews'[review_score] )
 
+Avg Review Score Delivered =
+CALCULATE (
+    AVERAGE ( 'Fact_Reviews'[review_score] ),
+    'Fact_Reviews'[order_status] = "delivered"
+)
+
 Review Count =
 COUNTROWS ( 'Fact_Reviews' )
 
@@ -176,6 +182,12 @@ DIVIDE (
 Active Sellers =
 DISTINCTCOUNT ( 'Fact_Order_Items'[seller_id] )
 
+Active Sellers Delivered =
+CALCULATE (
+    DISTINCTCOUNT ( 'Fact_Order_Items'[seller_id] ),
+    'Fact_Order_Items'[order_status] = "delivered"
+)
+
 Active Products =
 DISTINCTCOUNT ( 'Fact_Order_Items'[product_id] )
 
@@ -189,19 +201,19 @@ AVERAGE ( 'Fact_Payments'[payment_installments] )
 Forecast Revenue =
 CALCULATE (
     SUM ( 'Fact_Forecast'[value] ),
-    'Fact_Forecast'[model_name] = "Ensemble_Top3_InvMAPE"
+    'Fact_Forecast'[is_selected] = 1
 )
 
 Forecast Lower 80% =
 CALCULATE (
     SUM ( 'Fact_Forecast'[lower_80] ),
-    'Fact_Forecast'[model_name] = "Ensemble_Top3_InvMAPE"
+    'Fact_Forecast'[is_selected] = 1
 )
 
 Forecast Upper 80% =
 CALCULATE (
     SUM ( 'Fact_Forecast'[upper_80] ),
-    'Fact_Forecast'[model_name] = "Ensemble_Top3_InvMAPE"
+    'Fact_Forecast'[is_selected] = 1
 )
 
 // --- 8. IBCS / Couleurs conditionnelles ---

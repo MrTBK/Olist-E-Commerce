@@ -146,6 +146,7 @@
     "orders_missing_carrier_date": 1783,
     "orders_missing_delivered_date": 2965,
     "orders_negative_delivery_duration_nulled": 0,
+    "orders_negative_carrier_handoff_nulled": 1334,
     "order_items_nonpositive_price_or_negative_freight": 0,
     "payments_zero_or_negative_value": 9,
     "reviews_duplicate_pairs_removed": 0,

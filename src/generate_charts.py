@@ -54,7 +54,7 @@ def q(conn: sqlite3.Connection, sql: str) -> list[tuple]:
     return conn.execute(sql).fetchall()
 
 
-def draw_schema_diagram(out_path: pathlib.Path, measure_count: int = 45) -> None:
+def draw_schema_diagram(out_path: pathlib.Path, measure_count: int = 47) -> None:
     fig, ax = plt.subplots(figsize=(14.0, 8.2), dpi=240)
     ax.set_xlim(0, 102)
     ax.set_ylim(0, 66)
@@ -255,19 +255,51 @@ def main() -> None:
     """)
 
     top_sellers = q(conn, """
+        WITH so AS (
+            SELECT seller_id, order_id, SUM(price) AS gmv, SUM(freight_value) AS freight
+            FROM Fact_Order_Items
+            WHERE order_status = 'delivered'
+            GROUP BY seller_id, order_id
+        ),
+        rv AS (
+            SELECT order_id, AVG(review_score) AS review_score
+            FROM Fact_Reviews
+            GROUP BY order_id
+        )
         SELECT s.seller_id, s.seller_city, s.seller_state,
-               COUNT(DISTINCT i.order_id) AS orders,
-               ROUND(SUM(i.price), 2) AS gmv,
-               ROUND(SUM(i.freight_value), 2) AS freight,
+               COUNT(*) AS orders,
+               ROUND(SUM(so.gmv), 2) AS gmv,
+               ROUND(SUM(so.freight), 2) AS freight,
                ROUND(100.0 * SUM(CASE WHEN o.is_delivered=1 AND o.is_late=1 THEN 1 ELSE 0 END) / NULLIF(SUM(CASE WHEN o.is_delivered=1 THEN 1 ELSE 0 END),0), 1) AS late_pct,
-               ROUND(AVG(r.review_score), 2) AS avg_score
-        FROM Fact_Order_Items i
-        JOIN Fact_Orders o ON i.order_id = o.order_id
-        JOIN Dim_Seller s ON i.seller_id = s.seller_id
-        LEFT JOIN (SELECT order_id, AVG(review_score) AS review_score FROM Fact_Reviews GROUP BY order_id) r ON o.order_id = r.order_id
-        WHERE o.order_status = 'delivered'
+               ROUND(AVG(rv.review_score), 2) AS avg_score
+        FROM so
+        JOIN Fact_Orders o ON so.order_id = o.order_id
+        JOIN Dim_Seller s ON so.seller_id = s.seller_id
+        LEFT JOIN rv ON o.order_id = rv.order_id
         GROUP BY s.seller_id, s.seller_city, s.seller_state
         ORDER BY gmv DESC LIMIT 12
+    """)
+
+    order_status_rows = q(conn, """
+        SELECT order_status, COUNT(*) AS cnt
+        FROM Fact_Orders
+        GROUP BY order_status
+        ORDER BY cnt DESC
+    """)
+
+    new_vs_repeat_rows = q(conn, """
+        WITH co AS (
+            SELECT c.customer_unique_id, COUNT(DISTINCT o.order_id) AS cnt
+            FROM Fact_Orders o
+            JOIN Dim_Customer c ON o.customer_id = c.customer_id
+            WHERE o.order_status = 'delivered'
+            GROUP BY c.customer_unique_id
+        )
+        SELECT CASE WHEN cnt > 1 THEN 'Clients recurrents (2+)' ELSE 'Clients uniques (1 cmd)' END AS grp,
+               COUNT(*) AS customers
+        FROM co
+        GROUP BY grp
+        ORDER BY customers DESC
     """)
 
     regions = q(conn, """
@@ -502,33 +534,46 @@ def main() -> None:
     fig.savefig(FIG_DIR / "fig06_payments_reviews.png", dpi=240, bbox_inches="tight")
     plt.close(fig)
 
-    # --- Figure 7: Classical Forecast Ensemble (6 Months) ---
+    # --- Figure 7: Leakage-Free Forecast Benchmark (6 Months) ---
+    sel_name = fc_metrics["selected_model"]
     act = [(r[0], r[3] / 1000.0) for r in forecast_rows if r[1] == "Actual"]
-    ens = [(r[0], r[3] / 1000.0, r[4] / 1000.0, r[5] / 1000.0, r[6] / 1000.0, r[7] / 1000.0) for r in forecast_rows if r[1] == "Ensemble_Top3_InvMAPE"]
-    theta = [(r[0], r[3] / 1000.0) for r in forecast_rows if r[1] == "Theta"]
-    all_months = [a[0] for a in act] + [e[0] for e in ens]
+    sel = [(r[0], r[3] / 1000.0, (r[4] or 0) / 1000.0, (r[5] or 0) / 1000.0, (r[6] or 0) / 1000.0, (r[7] or 0) / 1000.0) for r in forecast_rows if r[1] == sel_name]
+    ses_fc = [(r[0], r[3] / 1000.0) for r in forecast_rows if r[1] == "SES"]
+    naive_fc = [(r[0], r[3] / 1000.0) for r in forecast_rows if r[1] == "Naive"]
+    theta_fc = [(r[0], r[3] / 1000.0) for r in forecast_rows if r[1] == "Theta"]
+    all_months = [a[0] for a in act] + [e[0] for e in sel]
     xi_act = np.arange(len(act))
-    xi_ens = np.arange(len(act) - 1, len(all_months))
-    ens_vals = [act[-1][1]] + [e[1] for e in ens]
-    low80 = [act[-1][1]] + [e[2] for e in ens]
-    high80 = [act[-1][1]] + [e[3] for e in ens]
-    low95 = [act[-1][1]] + [e[4] for e in ens]
-    high95 = [act[-1][1]] + [e[5] for e in ens]
-    theta_vals = [act[-1][1]] + [t[1] for t in theta]
+    xi_fc = np.arange(len(act) - 1, len(all_months))
+    sel_vals = [act[-1][1]] + [e[1] for e in sel]
+    low80 = [act[-1][1]] + [e[2] for e in sel]
+    high80 = [act[-1][1]] + [e[3] for e in sel]
+    low95 = [act[-1][1]] + [e[4] for e in sel]
+    high95 = [act[-1][1]] + [e[5] for e in sel]
+    ses_vals = [act[-1][1]] + [t[1] for t in ses_fc]
+    naive_vals = [act[-1][1]] + [t[1] for t in naive_fc]
+    theta_vals = [act[-1][1]] + [t[1] for t in theta_fc]
 
-    fig, ax = plt.subplots(figsize=(10.5, 4.4), dpi=240)
+    fig, ax = plt.subplots(figsize=(10.5, 4.5), dpi=240)
     ax.plot(xi_act, [a[1] for a in act], color=PRIMARY, lw=2.3, marker="o", markersize=4, label="CA reel livre (20 mois)")
-    ax.fill_between(xi_ens, low95, high95, color=TEAL, alpha=0.12, label="Intervalle 95%")
-    ax.fill_between(xi_ens, low80, high80, color=TEAL, alpha=0.25, label="Intervalle 80%")
-    ax.plot(xi_ens, ens_vals, color=CORAL, lw=2.4, linestyle="--", marker="s", markersize=4.5, label=f"Ensemble Top-3 inv-MAPE ({fc_metrics['ensemble_backtest_mape_pct']}% MAPE)")
-    ax.plot(xi_ens, theta_vals, color=TEAL, lw=1.8, linestyle=":", label=f"Theta seul ({fc_metrics['model_mape_pct']['Theta']}% MAPE)")
-    ax.axvline(len(act) - 0.5, color="#94A3B8", linestyle="-.", lw=1.0)
-    ax.text(len(act) - 0.3, max(high95) * 0.96, "Horizon previsionnel (6 mois)", fontsize=8, color=SLATE)
+    ax.axvspan(11.5, 15.5, color="#FEF3C7", alpha=0.35, label="Validation (2018-01..04)")
+    ax.axvspan(15.5, 19.5, color="#DBEAFE", alpha=0.35, label="Test hold-out (2018-05..08)")
+    ax.fill_between(xi_fc, low95, high95, color=TEAL, alpha=0.10, label="Intervalle approx. 95%")
+    ax.fill_between(xi_fc, low80, high80, color=TEAL, alpha=0.22, label="Intervalle approx. 80%")
+    t_sel = fc_metrics["test_metrics"][sel_name]["wape_pct"]
+    t_ses = fc_metrics["test_metrics"]["SES"]["wape_pct"]
+    t_naive = fc_metrics["test_metrics"]["Naive"]["wape_pct"]
+    t_theta = fc_metrics["test_metrics"]["Theta"]["wape_pct"]
+    ax.plot(xi_fc, sel_vals, color=CORAL, lw=2.4, linestyle="--", marker="s", markersize=4, label=f"{sel_name} (test WAPE {t_sel}%)")
+    ax.plot(xi_fc, theta_vals, color=TEAL, lw=1.7, linestyle=":", label=f"Theta (test WAPE {t_theta}%)")
+    ax.plot(xi_fc, ses_vals, color="#2563EB", lw=1.9, linestyle="-.", label=f"SES (test WAPE {t_ses}%)")
+    ax.plot(xi_fc, naive_vals, color=SLATE, lw=1.6, linestyle="--", label=f"Naive (test WAPE {t_naive}%)")
+    ax.axvline(len(act) - 0.5, color="#64748B", linestyle="-.", lw=1.0)
+    ax.text(len(act) - 0.25, max(high95) * 0.96, "Horizon 6 mois", fontsize=8, color=SLATE)
     ax.set_xticks(np.arange(len(all_months)))
     ax.set_xticklabels(all_months, rotation=45, ha="right")
     ax.set_ylabel("Chiffre d'affaires mensuel (k BRL)")
-    ax.set_title("Prevision du CA mensuel : Ensemble Top-3 inverse-MAPE vs Modele Theta", pad=12, color=PRIMARY)
-    ax.legend(loc="upper left", frameon=False, fontsize=8)
+    ax.set_title("Benchmark sans fuite de donnees : Validation vs Test hold-out vs Horizon 6 mois", pad=12, color=PRIMARY)
+    ax.legend(loc="upper left", frameon=True, facecolor="#FFFFFF", framealpha=0.88, edgecolor=GRID, fontsize=7.5, ncol=2)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.grid(axis="y", color=GRID, linestyle="--", lw=0.7)
@@ -537,13 +582,27 @@ def main() -> None:
     plt.close(fig)
 
     # --- Dashboard JSON payload ---
+    dq_checks = [
+        {"check": "Doublons cles primaires (11 tables)", "metric": "0 doublon", "status": "OK"},
+        {"check": "Orphelins cles etrangeres (8 jointures)", "metric": "0 orphelin", "status": "OK"},
+        {"check": "Ecart CA produits (CSV brut vs SQLite)", "metric": "0,00 BRL", "status": "OK"},
+        {"check": "Ecart fret (CSV brut vs SQLite)", "metric": "0,00 BRL", "status": "OK"},
+        {"check": "Commandes livrees sans date de livraison", "metric": f"{kpi['orders_delivered_missing_date']} isolees", "status": "WARN"},
+        {"check": "Delais transporteur negatifs annules", "metric": f"{dq['anomalies'].get('orders_negative_carrier_handoff_nulled', 0)} lignes", "status": "WARN"},
+        {"check": "ZIP absents de geolocalisation (clients/vendeurs)", "metric": f"{dq['anomalies']['customers_zip_not_in_geolocation']} / {dq['anomalies']['sellers_zip_not_in_geolocation']}", "status": "WARN"},
+        {"check": "Produits sans categorie (remplaces par unknown)", "metric": f"{dq['anomalies']['products_missing_category_filled_unknown']}", "status": "WARN"},
+    ]
     dash_payload = {
         "kpi": kpi,
         "quality": {
+            "total_source_rows": sum(v["raw_rows"] for v in dq["sources"].values()),
             "sources": dq["sources"],
             "anomalies": dq["anomalies"],
             "warehouse_tables": dq["warehouse_tables"],
+            "checks": dq_checks,
         },
+        "order_status": [{"status": r[0], "orders": r[1]} for r in order_status_rows],
+        "new_vs_repeat": [{"group": r[0], "customers": r[1]} for r in new_vs_repeat_rows],
         "monthly": [
             {"month": r[0], "gmv": r[1], "freight": r[2], "orders": r[3], "late_pct": r[4], "avg_days": r[5]}
             for r in monthly

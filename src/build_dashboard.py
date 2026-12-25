@@ -319,7 +319,7 @@ HTML_TEMPLATE = """<!doctype html>
     <header class="topbar">
       <div class="brand">
         <h1>Olist E-Commerce Intelligence</h1>
-        <p>Solution decisionnelle Power BI et apercu web interactif sur 99 441 commandes bresiliennes (2016-2018), entrepot en constellation SQLite et prevision classique inverse-MAPE.</p>
+        <p>Solution decisionnelle Power BI et apercu web interactif sur 99 441 commandes bresiliennes (2016-2018), entrepot en constellation SQLite et benchmark previsionnel sans fuite de donnees.</p>
       </div>
       <div class="controls">
         <div class="select-wrap">
@@ -345,6 +345,7 @@ HTML_TEMPLATE = """<!doctype html>
       <button class="tab-btn" role="tab" aria-selected="false" data-tab="prod">Produits et Vendeurs</button>
       <button class="tab-btn" role="tab" aria-selected="false" data-tab="log">Logistique et Delais</button>
       <button class="tab-btn" role="tab" aria-selected="false" data-tab="fc">Previsions et Agent MCP</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="dq">Qualite des Donnees</button>
     </nav>
 
     <section id="panel-exec" class="panel active" role="tabpanel">
@@ -381,17 +382,22 @@ HTML_TEMPLATE = """<!doctype html>
           <div class="chart-box" id="chartMonthlyGmv"></div>
         </div>
         <div class="card col-4">
-          <h2>Modes de paiement</h2>
-          <p class="sub">Part du montant encaisse (16,01 M BRL tous statuts).</p>
+          <h2>Paiements enregistres</h2>
+          <p class="sub">Tous statuts : 16,01 M BRL (inclut 162,6 k BRL sur 775 commandes sans article).</p>
           <div class="chart-box" id="chartPayments"></div>
         </div>
 
-        <div class="card col-7">
+        <div class="card col-4">
           <h2>Contribution par macro-categorie</h2>
-          <p class="sub">Chiffre d'affaires livre (BRL) et satisfaction moyenne par famille.</p>
+          <p class="sub">CA produits livre (BRL) par famille.</p>
           <div class="chart-box" id="chartMacroCat"></div>
         </div>
-        <div class="card col-5">
+        <div class="card col-4">
+          <h2>Distribution des statuts</h2>
+          <p class="sub">99 441 commandes brutes (2016-2018).</p>
+          <div class="chart-box" id="chartOrderStatus"></div>
+        </div>
+        <div class="card col-4">
           <h2>Performance par macro-region</h2>
           <p class="sub">Concentration geographique des commandes et du CA.</p>
           <div class="table-scroll" id="tableRegions"></div>
@@ -406,10 +412,15 @@ HTML_TEMPLATE = """<!doctype html>
           <p class="sub">Recence, frequence et montant monetaires calcules sur 93 358 clients uniques.</p>
           <div class="chart-box" id="chartRfm"></div>
         </div>
-        <div class="card col-4">
+        <div class="card col-8">
           <h2>Distribution des notes clients</h2>
-          <p class="sub">Polarisation forte entre 5 etoiles (57,8%) et 1 etoile (11,5%).</p>
+          <p class="sub">Tous avis (99 224, moy. 4,09/5). Commandes livrees seules : 96 361 avis, moy. 4,16/5.</p>
           <div class="chart-box" id="chartReviewDist"></div>
+        </div>
+        <div class="card col-4">
+          <h2>Nouveaux vs Recurrents</h2>
+          <p class="sub">Sur 93 358 clients uniques livres (identifiant customer_unique_id).</p>
+          <div class="chart-box" id="chartNewRepeat"></div>
         </div>
         <div class="card col-12">
           <h2>Synthese detaillee par segment RFM</h2>
@@ -461,30 +472,69 @@ HTML_TEMPLATE = """<!doctype html>
 
     <section id="panel-fc" class="panel" role="tabpanel">
       <div class="bento">
-        <div class="card col-8">
-          <h2>Prevision mensuelle du CA (6 mois, ensemble Top-3 inverse-MAPE)</h2>
-          <p class="sub">Backtest rolling-origin sur 4 mois : Theta seul obtient 10,07% MAPE, Damped Holt 10,81%, ensemble Top-3 13,00%.</p>
+        <div class="card col-7">
+          <h2>Benchmark sans fuite de donnees (Validation vs Test hold-out vs 6 mois)</h2>
+          <p class="sub">Validation 2018-01..04 (jaune) choisit les poids ; Test hold-out 2018-05..08 (bleu) evalue sans biais : Naive 4,71 %, SES 5,22 %, Theta 9,13 %, Ensemble_Top3_Val 14,86 % WAPE.</p>
           <div class="chart-box" id="chartForecast"></div>
         </div>
-        <div class="card col-4">
-          <h2>Comparaison des modeles classiques</h2>
-          <p class="sub">Erreur MAPE (%) et poids d'ensemble inverse-MAPE.</p>
+        <div class="card col-5">
+          <h2>Comparaison des 8 modeles + ensembles</h2>
+          <p class="sub">Classement sur Test hold-out intact (WAPE / MAPE). Les modeles de tendance surestiment le plateau 2018.</p>
           <div class="table-scroll" id="tableForecastModels"></div>
         </div>
         <div class="card col-5">
-          <h2>Explorateur d'outils FastMCP (zero-token charts)</h2>
-          <p class="sub">Simulation des appels types exposes par ai_agent/mcp_server.py sur olist_dw.sqlite.</p>
+          <h2>Explorateur d'outils FastMCP (SQL lecture seule)</h2>
+          <p class="sub">Simulation des 7 questions metier exposees par ai_agent/mcp_server.py sur olist_dw.sqlite (zero fan-out).</p>
           <div class="btn-stack" id="toolButtons">
             <button class="tool-btn" data-tool="kpi">Resume KPI executif<code>get_kpi_summary()</code></button>
             <button class="tool-btn" data-tool="cat">Top 5 categories produits<code>get_revenue_by_dimension(dimension="category", top_n=5)</code></button>
             <button class="tool-btn" data-tool="delay">Impact retards sur les avis<code>get_logistics_performance(group_by="delay_bucket")</code></button>
-            <button class="tool-btn" data-tool="forecast">Previsions 6 mois (Ensemble)<code>get_forecast_metrics(model_name="Ensemble_Top3_InvMAPE")</code></button>
+            <button class="tool-btn" data-tool="repeat">Taux de recurrence client<code>get_repeat_customer_metrics()</code></button>
+            <button class="tool-btn" data-tool="seller">Vendeurs les plus en retard<code>get_seller_performance(min_orders=50, sort_by="late_rate_desc")</code></button>
+            <button class="tool-btn" data-tool="forecast">Previsions 6 mois (Ensemble_Top3_Val)<code>get_forecast_metrics(model_name="Ensemble_Top3_Val")</code></button>
+            <button class="tool-btn" data-tool="dq">Resume qualite des donnees<code>get_data_quality_summary()</code></button>
           </div>
         </div>
         <div class="card col-7">
           <h2>Reponse JSON deterministe</h2>
           <p class="sub">Les chiffres proviennent de requetes SQL parametrees, sans arithmetique LLM.</p>
           <pre class="json-out" id="toolOutput">Cliquez sur un outil a gauche pour afficher sa reponse JSON reelle.</pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-dq" class="panel" role="tabpanel">
+      <div class="bento">
+        <div class="card col-3">
+          <div class="kpi-label">Lignes sources brutes (9 CSV)</div>
+          <div class="kpi-val" id="dqSourceRows">-</div>
+          <div class="kpi-foot">Sources Olist non modifiees</div>
+        </div>
+        <div class="card col-3">
+          <div class="kpi-label">Violations PK / FK</div>
+          <div class="kpi-val"><span class="pos">0 / 0</span></div>
+          <div class="kpi-foot">11 tables, 8 jointures verifiees</div>
+        </div>
+        <div class="card col-3">
+          <div class="kpi-label">Ecart reconciliation CA / fret</div>
+          <div class="kpi-val"><span class="pos">0,00 BRL</span></div>
+          <div class="kpi-foot">CSV brut = SQLite = JSON</div>
+        </div>
+        <div class="card col-3">
+          <div class="kpi-label">Commandes livrees sans date</div>
+          <div class="kpi-val" id="dqMissingDates">-</div>
+          <div class="kpi-foot">Exclues des delais, gardees en CA</div>
+        </div>
+
+        <div class="card col-6">
+          <h2>Controles d'integrite et anomalies traitees</h2>
+          <p class="sub">Distinction source brute vs entrepot nettoye (aucune suppression silencieuse).</p>
+          <div class="table-scroll" id="tableDqChecks"></div>
+        </div>
+        <div class="card col-6">
+          <h2>Volumetrie sources brutes vs tables entrepot</h2>
+          <p class="sub">Tracabilite complete ETL (src/etl_pipeline.py).</p>
+          <div class="table-scroll" id="tableDqVolumes"></div>
         </div>
       </div>
     </section>
@@ -766,16 +816,29 @@ HTML_TEMPLATE = """<!doctype html>
     function drawForecastChart() {
       const box = document.getElementById("chartForecast");
       box.innerHTML = "";
+      const selName = DATA.forecast_metrics.selected_model;
       const act = DATA.forecast_series.filter((r) => r.model === "Actual");
-      const ens = DATA.forecast_series.filter((r) => r.model === "Ensemble_Top3_InvMAPE");
+      const sel = DATA.forecast_series.filter((r) => r.model === selName);
+      const ses = DATA.forecast_series.filter((r) => r.model === "SES");
+      const naive = DATA.forecast_series.filter((r) => r.model === "Naive");
       const theta = DATA.forecast_series.filter((r) => r.model === "Theta");
-      const allM = act.map((a) => a.month).concat(ens.map((e) => e.month));
-      const maxV = Math.max(...ens.map((e) => e.high95 || e.value), ...act.map((a) => a.value)) * 1.08;
-      const W = 780, H = 290, pad = { l: 56, r: 20, t: 20, b: 48 };
+      const allM = act.map((a) => a.month).concat(sel.map((e) => e.month));
+      const maxV = Math.max(...sel.map((e) => e.high95 || e.value), ...act.map((a) => a.value)) * 1.08;
+      const W = 780, H = 290, pad = { l: 56, r: 20, t: 22, b: 48 };
       const plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
       const sx = (i) => pad.l + (i / (allM.length - 1)) * plotW;
       const sy = (v) => pad.t + plotH - (v / maxV) * plotH;
       const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}` });
+
+      // Shaded Validation (12..15) and Hold-out Test (16..19)
+      svg.appendChild(svgEl("rect", { x: sx(11.5), y: pad.t, width: sx(15.5) - sx(11.5), height: plotH, fill: "rgba(217,119,6,0.08)" }));
+      svg.appendChild(svgEl("rect", { x: sx(15.5), y: pad.t, width: sx(19.5) - sx(15.5), height: plotH, fill: "rgba(59,130,166,0.10)" }));
+      const lblVal = svgEl("text", { x: (sx(11.5) + sx(15.5)) / 2, y: pad.t + 12, fill: "#92400e", "font-size": "8.5", "text-anchor": "middle", "font-weight": "600" });
+      lblVal.textContent = "Validation";
+      svg.appendChild(lblVal);
+      const lblTest = svgEl("text", { x: (sx(15.5) + sx(19.5)) / 2, y: pad.t + 12, fill: "#1e40af", "font-size": "8.5", "text-anchor": "middle", "font-weight": "600" });
+      lblTest.textContent = "Test hold-out";
+      svg.appendChild(lblTest);
 
       for (let i = 0; i <= 4; i++) {
         const y = pad.t + plotH - (i / 4) * plotH;
@@ -789,27 +852,28 @@ HTML_TEMPLATE = """<!doctype html>
       svg.appendChild(svgEl("line", { x1: splitX, y1: pad.t, x2: splitX, y2: pad.t + plotH, stroke: "rgba(15,41,66,0.32)", "stroke-dasharray": "4 4" }));
 
       // 80% CI band
-      const bandTop = [act[act.length - 1].value].concat(ens.map((e) => e.high80)).map((v, k) => `${sx(act.length - 1 + k)},${sy(v)}`);
-      const bandBot = [act[act.length - 1].value].concat(ens.map((e) => e.low80)).map((v, k) => `${sx(act.length - 1 + k)},${sy(v)}`).reverse();
+      const bandTop = [act[act.length - 1].value].concat(sel.map((e) => e.high80)).map((v, k) => `${sx(act.length - 1 + k)},${sy(v)}`);
+      const bandBot = [act[act.length - 1].value].concat(sel.map((e) => e.low80)).map((v, k) => `${sx(act.length - 1 + k)},${sy(v)}`).reverse();
       svg.appendChild(svgEl("polygon", { points: bandTop.concat(bandBot).join(" "), fill: "rgba(14,124,123,0.16)" }));
 
       // Actual line
       svg.appendChild(svgEl("polyline", { points: act.map((a, i) => `${sx(i)},${sy(a.value)}`).join(" "), fill: "none", stroke: "#0f2942", "stroke-width": "2.4" }));
-      // Theta line
-      const thPts = [`${sx(act.length - 1)},${sy(act[act.length - 1].value)}`].concat(theta.map((t, k) => `${sx(act.length + k)},${sy(t.value)}`));
-      svg.appendChild(svgEl("polyline", { points: thPts.join(" "), fill: "none", stroke: "#0e7c7b", "stroke-width": "2", "stroke-dasharray": "3 3" }));
-      // Ensemble line
-      const enPts = [`${sx(act.length - 1)},${sy(act[act.length - 1].value)}`].concat(ens.map((e, k) => `${sx(act.length + k)},${sy(e.value)}`));
-      svg.appendChild(svgEl("polyline", { points: enPts.join(" "), fill: "none", stroke: "#d95d39", "stroke-width": "2.5", "stroke-dasharray": "6 4" }));
+      // Theta / SES / Naive baselines
+      const mkPts = (arr) => [`${sx(act.length - 1)},${sy(act[act.length - 1].value)}`].concat(arr.map((t, k) => `${sx(act.length + k)},${sy(t.value)}`)).join(" ");
+      svg.appendChild(svgEl("polyline", { points: mkPts(theta), fill: "none", stroke: "#0e7c7b", "stroke-width": "1.8", "stroke-dasharray": "3 3" }));
+      svg.appendChild(svgEl("polyline", { points: mkPts(ses), fill: "none", stroke: "#2563eb", "stroke-width": "1.9", "stroke-dasharray": "5 3" }));
+      svg.appendChild(svgEl("polyline", { points: mkPts(naive), fill: "none", stroke: "#64748b", "stroke-width": "1.6", "stroke-dasharray": "2 3" }));
+      // Selected Val winner line
+      svg.appendChild(svgEl("polyline", { points: mkPts(sel), fill: "none", stroke: "#d95d39", "stroke-width": "2.5", "stroke-dasharray": "6 4" }));
 
-      ens.forEach((e, k) => {
+      sel.forEach((e, k) => {
         const c = svgEl("circle", { cx: sx(act.length + k), cy: sy(e.value), r: 4.5, fill: "#d95d39", stroke: "#ffffff", "stroke-width": "1.5", style: "cursor:pointer" });
-        c.addEventListener("mousemove", (ev) => showTip(ev, "Prevision " + e.month, ["Ensemble : " + fmtBRL(e.value), "IC 80% : " + fmtBRL(e.low80) + " - " + fmtBRL(e.high80)]));
+        c.addEventListener("mousemove", (ev) => showTip(ev, "Prevision " + e.month, [selName + " : " + fmtBRL(e.value), "SES : " + fmtBRL(ses[k].value), "IC approx. 80% : " + fmtBRL(e.low80) + " - " + fmtBRL(e.high80)]));
         c.addEventListener("mouseleave", hideTip);
         svg.appendChild(c);
       });
       allM.forEach((m, i) => {
-        if (i % 3 === 0 || i === allM.length - 1) {
+        if ((i % 3 === 0 && i < allM.length - 2) || i === allM.length - 1) {
           const xl = svgEl("text", { x: sx(i), y: H - pad.b + 16, fill: "#64748b", "font-size": "9", "text-anchor": "middle" });
           xl.textContent = m;
           svg.appendChild(xl);
@@ -841,9 +905,28 @@ HTML_TEMPLATE = """<!doctype html>
 
       const fm = DATA.forecast_metrics;
       document.getElementById("tableForecastModels").innerHTML =
-        `<table><thead><tr><th>Modele</th><th class="num">MAPE</th><th class="num">Poids</th></tr></thead><tbody>` +
-        Object.entries(fm.model_mape_pct).map(([k, v]) => `<tr><td style="font-family:var(--font-mono)">${k}</td><td class="num">${v}%</td><td class="num">${fm.top3_weights[k] ? (fm.top3_weights[k] * 100).toFixed(1) + "%" : "exclu"}</td></tr>`).join("") +
-        `<tr><td><strong>Ensemble Top-3</strong></td><td class="num"><strong>${fm.ensemble_backtest_mape_pct}%</strong></td><td class="num">100%</td></tr></tbody></table>`;
+        `<table><thead><tr><th>Modele</th><th class="num">Val</th><th class="num">Test WAPE</th><th class="num">MAPE</th></tr></thead><tbody>` +
+        Object.entries(fm.test_metrics).map(([k, tv]) => {
+          const vv = fm.validation_metrics[k] ? fm.validation_metrics[k].wape_pct + "%" : "-";
+          const mark = k === fm.selected_model ? " *" : "";
+          return `<tr><td style="font-family:var(--font-mono);white-space:nowrap;font-size:0.75rem">${k}${mark}</td><td class="num">${vv}</td><td class="num"><strong>${tv.wape_pct}%</strong></td><td class="num">${tv.mape_pct}%</td></tr>`;
+        }).join("") +
+        `</tbody></table><div class="sub" style="margin:8px 0 0">* Selectionne sur Validation uniquement (2018-01..04).</div>`;
+
+      // Data quality tab
+      document.getElementById("dqSourceRows").textContent = fmtInt(DATA.quality.total_source_rows);
+      document.getElementById("dqMissingDates").textContent = fmtInt(DATA.kpi.orders_delivered_missing_date);
+      document.getElementById("tableDqChecks").innerHTML =
+        `<table><thead><tr><th>Controle</th><th class="num">Mesure</th><th>Statut</th></tr></thead><tbody>` +
+        DATA.quality.checks.map((c) => `<tr><td>${escapeHtml(c.check)}</td><td class="num">${escapeHtml(c.metric)}</td><td><span class="pill ${c.status === "OK" ? "pill-ok" : "pill-warn"}">${c.status}</span></td></tr>`).join("") +
+        `</tbody></table>`;
+
+      const srcRows = Object.entries(DATA.quality.sources).map(([k, v]) => `<tr><td style="font-family:var(--font-mono)">${escapeHtml(k)}</td><td>Source</td><td class="num">${fmtInt(v.raw_rows)}</td></tr>`);
+      const whRows = Object.entries(DATA.quality.warehouse_tables).map(([k, v]) => `<tr><td style="font-family:var(--font-mono)">${escapeHtml(k)}</td><td>Entrepot</td><td class="num">${fmtInt(v.rows)}</td></tr>`);
+      document.getElementById("tableDqVolumes").innerHTML =
+        `<table><thead><tr><th>Table / Fichier</th><th>Couche</th><th class="num">Lignes</th></tr></thead><tbody>` +
+        srcRows.concat(whRows).join("") +
+        `</tbody></table>`;
     }
 
     function renderAll() {
@@ -851,9 +934,11 @@ HTML_TEMPLATE = """<!doctype html>
       renderKpis();
       drawBarLineMonthly("chartMonthlyGmv", mRows);
       drawDonut("chartPayments", DATA.payments);
-      drawHBar("chartMacroCat", DATA.macro_categories.slice(0, 10), "macro", "gmv", (v) => (v / 1e6).toFixed(2) + " M", (_, i) => i < 2 ? "#0e7c7b" : "#3b82a6");
+      drawHBar("chartMacroCat", DATA.macro_categories.slice(0, 8), "macro", "gmv", (v) => (v / 1e6).toFixed(2) + " M", (_, i) => i < 2 ? "#0e7c7b" : "#3b82a6");
+      drawHBar("chartOrderStatus", DATA.order_status, "status", "orders", fmtInt, (d) => d.status === "delivered" ? "#0e7c7b" : d.status === "canceled" || d.status === "unavailable" ? "#d95d39" : "#3b82a6");
       drawHBar("chartRfm", DATA.rfm, "segment", "customers", fmtInt, (d) => d.segment.includes("Champion") || d.segment.includes("fidele") ? "#0e7c7b" : d.segment.includes("risque") ? "#d95d39" : "#3b82a6");
       drawHBar("chartReviewDist", DATA.review_dist.map((d) => ({ label: d.score + " etoile(s)", count: d.count })), "label", "count", fmtInt, (_, i) => ["#d95d39", "#e07a3e", "#e09f3e", "#3da37d", "#0e7c7b"][i]);
+      drawHBar("chartNewRepeat", DATA.new_vs_repeat, "group", "customers", fmtInt, (_, i) => i === 0 ? "#3b82a6" : "#0e7c7b");
       drawHBar("chartTopCats", DATA.top_categories, "category", "gmv", (v) => Math.round(v / 1000) + " k", (_, i) => i < 3 ? "#0e7c7b" : "#3b82a6");
       drawHBar("chartCatFreight", DATA.top_categories, "category", "freight_pct", (v) => v.toFixed(1) + "%", (d) => d.freight_pct >= 16 ? "#d95d39" : d.freight_pct >= 13 ? "#d97706" : "#0e7c7b");
       drawDelayReviewChart();
@@ -863,25 +948,35 @@ HTML_TEMPLATE = """<!doctype html>
     }
 
     // Tabs
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach((b) => b.setAttribute("aria-selected", "false"));
-        btn.setAttribute("aria-selected", "true");
-        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
-        const target = document.getElementById("panel-" + btn.dataset.tab);
+    function activateTab(tabId) {
+      const btn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+      if (!btn) return;
+      document.querySelectorAll(".tab-btn").forEach((b) => b.setAttribute("aria-selected", "false"));
+      btn.setAttribute("aria-selected", "true");
+      document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+      const target = document.getElementById("panel-" + tabId);
+      if (target) {
         target.classList.add("active");
         if (window.gsap) {
           gsap.fromTo(target.querySelectorAll(".card"), { y: 14, opacity: 0.3 }, { y: 0, opacity: 1, duration: 0.42, stagger: 0.04, ease: "power3.out", clearProps: "transform" });
         }
-      });
+      }
+    }
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => activateTab(btn.dataset.tab));
     });
+    const initTab = location.hash.replace("#", "");
+    if (initTab) activateTab(initTab);
 
     // AI tool explorer payloads (derived from real warehouse outputs)
     const TOOL_RESPONSES = {
-      kpi: { tool: "get_kpi_summary", result: { delivered_orders: DATA.kpi.orders_delivered_status, gmv_brl: DATA.kpi.gmv_delivered_brl, freight_brl: DATA.kpi.freight_delivered_brl, aov_brl: DATA.kpi.aov_delivered_brl, avg_delivery_days: DATA.kpi.avg_delivery_days, late_rate_pct: DATA.kpi.late_delivery_rate_pct } },
+      kpi: { tool: "get_kpi_summary", result: { delivered_orders: DATA.kpi.orders_delivered_status, delivered_with_date: DATA.kpi.orders_delivered, gmv_brl: DATA.kpi.gmv_delivered_brl, freight_brl: DATA.kpi.freight_delivered_brl, aov_brl: DATA.kpi.aov_delivered_brl, avg_delivery_days: DATA.kpi.avg_delivery_days, late_rate_pct: DATA.kpi.late_delivery_rate_pct } },
       cat: { tool: "get_revenue_by_dimension", params: { dimension: "category", top_n: 5 }, result: DATA.top_categories.slice(0, 5) },
       delay: { tool: "get_logistics_performance", params: { group_by: "delay_bucket" }, result: DATA.delay_review },
-      forecast: { tool: "get_forecast_metrics", params: { model_name: "Ensemble_Top3_InvMAPE" }, result: DATA.forecast_series.filter((r) => r.model === "Ensemble_Top3_InvMAPE") },
+      repeat: { tool: "get_repeat_customer_metrics", result: { unique_customers_delivered: DATA.kpi.unique_customers_delivered, repeat_customers_delivered: DATA.kpi.repeat_customers_delivered, repeat_rate_pct: DATA.kpi.repeat_rate_delivered_pct } },
+      seller: { tool: "get_seller_performance", params: { min_orders: 50, sort_by: "late_rate_desc" }, result: { top_worst_example: { seller_id_prefix: "54965bbe", seller_city: "Foz Do Iguacu", seller_state: "PR", delivered_orders: 73, late_rate_pct: 30.14, avg_review_score: 3.14 } } },
+      forecast: { tool: "get_forecast_metrics", params: { model_name: DATA.forecast_metrics.selected_model }, result: DATA.forecast_series.filter((r) => r.model === DATA.forecast_metrics.selected_model) },
+      dq: { tool: "get_data_quality_summary", result: { total_source_rows: DATA.quality.total_source_rows, checks: DATA.quality.checks, anomalies: DATA.quality.anomalies } },
     };
     document.querySelectorAll(".tool-btn").forEach((b) => {
       b.addEventListener("click", () => {

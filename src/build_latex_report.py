@@ -55,16 +55,19 @@ def main() -> None:
         typ, pk, role = role_map[tname]
         rows_fmt = f"{info['rows']:,}".replace(",", r"\,")
         wh_lines.append(f"\\texttt{{{tex_esc(tname)}}} & {typ} & \\texttt{{{pk}}} & ${rows_fmt}$ & {role} \\\\")
-    wh_lines.append(r"\texttt{Fact\_Forecast} & Fait (bonus) & \texttt{month\_date + model} & $50$ & Pr\'evisions mensuelles et intervalles 80\% / 95\% \\")
+    wh_lines.append(r"\texttt{Fact\_Forecast} & Fait (bonus) & \texttt{month\_date + model} & $80$ & Pr\'evisions mensuelles (8 mod\`eles + 2 ensembles) et intervalles \\")
     wh_table = "\n".join(wh_lines)
 
     fc_lines = []
-    for m, err in fc["model_mape_pct"].items():
-        w = f"${fc['top3_weights'][m]*100:.1f}\\,\\%$".replace(".", "{,}") if m in fc["top3_weights"] else "exclu"
-        fc_lines.append(f"\\texttt{{{tex_esc(m)}}} & ${err:.2f}\\,\\%$ & {w} \\\\".replace(".", "{,}"))
-    fc_lines.append(
-        f"\\textbf{{Ensemble Top-3 inv-MAPE}} & \\textbf{{${fc['ensemble_backtest_mape_pct']:.2f}\\,\\%$}} & $100{{,}}0\\,\\%$ \\\\".replace(".", "{,}")
-    )
+    for m, tvals in fc["test_metrics"].items():
+        v_wape = f"{fc['validation_metrics'][m]['wape_pct']:.2f}".replace(".", "{,}")
+        t_wape = f"{tvals['wape_pct']:.2f}".replace(".", "{,}")
+        t_mape = f"{tvals['mape_pct']:.2f}".replace(".", "{,}")
+        t_mae = f"{tvals['mae_brl']:,.0f}".replace(",", r"\,")
+        mark = "*" if m == fc["selected_model"] else ""
+        fc_lines.append(
+            f"\\texttt{{{tex_esc(m)}}}{mark} & ${v_wape}\\,\\%$ & ${t_wape}\\,\\%$ & ${t_mape}\\,\\%$ & ${t_mae}$ \\\\"
+        )
     fc_table = "\n".join(fc_lines)
 
     tex = rf"""\documentclass[10pt,a4paper]{{article}}
@@ -319,7 +322,7 @@ Mesure DAX & Formule DAX & R\^ole & KPI \\
 \texttt{{Repeat Customer Rate \%}} & \texttt{{DIVIDE([Repeat Customers], [Unique Customers], BLANK())}} & Clients $>1$ cmd & R\'etention \\
 \texttt{{Late Delivery Rate \%}} & \texttt{{DIVIDE([Late Orders], [Delivered With Date], BLANK())}} & Part des retards & SLA \\
 \texttt{{Avg Review Score}} & \texttt{{AVERAGE('Fact\_Reviews'[review\_score])}} & Note moyenne /5 & Avis \\
-\texttt{{Forecast Revenue}} & \texttt{{CALCULATE(SUM('Fact\_Forecast'[value]), 'Fact\_Forecast'[model\_name]="Ensemble\_Top3\_InvMAPE")}} & Pr\'evision mensuelle & Pr\'evision \\
+\texttt{{Forecast Revenue}} & \texttt{{CALCULATE(SUM('Fact\_Forecast'[value]), 'Fact\_Forecast'[is\_selected]=1)}} & Pr\'evision mod\`ele s\'electionn\'e & Pr\'evision \\
 \bottomrule
 \end{{tabular}}
 \caption{{Extrait des mesures DAX impl\'ement\'ees (r\'ef\'erence compl\`ete : \texttt{{olist\_measures.dax}}).}}
@@ -421,7 +424,7 @@ S\~ao Paulo (SP) g\'en\`ere $38{{,}}33\%$ du GMV livr\'e avec un d\'elai moyen d
 % =========================================================================
 \section{{Conclusion g\'en\'erale et recommandations}}
 
-Le projet couvre l'int\'egralit\'e du cycle BI : extraction de $9$ sources officielles, audit qualit\'e document\'e, mod\`ele en constellation sans double comptage, $45$ mesures DAX r\'econcili\'ees (\'ecart $0{{,}}00\text{{ BRL}}$), $5$ pages Power BI PBIR, dashboard web interactif et support de soutenance.
+Le projet couvre l'int\'egralit\'e du cycle BI : extraction de $9$ sources officielles ($1\,550\,922$ lignes brutes), audit qualit\'e document\'e ($1\,334$ d\'elais transporteur n\'egatifs annul\'es, $8$ livraisons sans date isol\'ees), mod\`ele en constellation sans double comptage, $47$ mesures DAX r\'econcili\'ees (\'ecart $0{{,}}00\text{{ BRL}}$), $5$ pages Power BI PBIR, dashboard web interactif (avec onglet Qualit\'e des Donn\'ees) et support de soutenance.
 
 Plan d'action prioris\'e :
 \begin{{enumerate}}
@@ -431,41 +434,63 @@ Plan d'action prioris\'e :
     \item Fret lourd : ren\'egociation tarifaire sur les cat\'egories d\'epassant $16\%$ de part de fret.
 \end{{enumerate}}
 
+\subsection{{Matrice de tra\c{{c}}abilit\'e du cahier des charges}}
+
+\begin{{table}}[H]
+\centering
+\scriptsize
+\begin{{tabular}}{{@{{}}p{{4.4cm}}p{{6.4cm}}p{{4.2cm}}@{{}}}}
+\toprule
+Exigence universitaire & Impl\'ementation / Preuve & Statut \\
+\midrule
+Domaine, sources, KPI & Sections 1--2, \texttt{{data/raw/}} ($1\,550\,922$ lignes), \texttt{{DATA\_QUALITY\_AND\_RECONCILIATION.md}} & V\'erifi\'e \\
+Mod\`ele dimensionnel & Section 3, \texttt{{relationships.tmdl}}, \texttt{{DIMENSIONAL\_MODEL\_REVIEW.md}} & V\'erifi\'e (SQLite) \\
+Power Query / ETL & Section 4, \texttt{{etl\_pipeline.py}}, \texttt{{*.pq}}, \texttt{{ETL\_QUALITY\_REVIEW.md}} & Captures Desktop \`a faire \\
+Mesures DAX ($47$) & Section 6, \texttt{{olist\_measures.dax}}, \texttt{{DAX\_AUDIT.md}} & Audit statique + parit\'e SQL \\
+Tableaux de bord & $5$ pages PBIR + dashboard web clair ($6$ onglets dont DQ) & Rendu web v\'erifi\'e \\
+Pr\'evision \& Agent MCP & \texttt{{forecasting.py}}, \texttt{{mcp\_server.py}} ($8$ outils) & Tests unitaires pass\'es \\
+Livrable binaire \texttt{{.pbix}} & \texttt{{powerbi/Olist\_BI.pbip}} pr\^et \`a ouvrir sous Windows & Manuel (Windows requis) \\
+\bottomrule
+\end{{tabular}}
+\caption{{Tra\c{{c}}abilit\'e des exigences acad\'emiques et statut r\'eel de v\'erification.}}
+\label{{tab:trace}}
+\end{{table}}
+
 % =========================================================================
 % BONUS : PREVISION, AGENT MCP ET PUBLICATION POWER BI SERVICE
 % =========================================================================
 \section{{Bonus : Pr\'evision, agent MCP et Power BI Service}}
 
-\subsection{{Pr\'evision classique 6 mois (\texttt{{Fact\_Forecast}})}}
+\subsection{{Pr\'evision classique 6 mois sans fuite de donn\'ees (\texttt{{Fact\_Forecast}})}}
 
-Quatre mod\`eles classiques (\emph{{Seasonal Naive}}, \emph{{Damped Holt}}, \emph{{Theta}}, \emph{{AR(1) + drift}}) ont \'et\'e \'evalu\'es en backtest \emph{{rolling-origin}} sur les $4$ derniers mois complets (mai--ao\^ut 2018).
+Huit mod\`eles classiques plus deux ensembles ont \'et\'e \'evalu\'es selon une s\'eparation chronologique stricte en trois phases : \textbf{{Validation}} (\emph{{rolling-origin}} janv.--avr. 2018) pour choisir mod\`ele et poids, \textbf{{Test hold-out}} intact (mai--ao\^ut 2018) pour mesurer la g\'en\'eralisation r\'eelle, puis r\'e-entra\^inement sur $20$ mois complets pour l'horizon de $6$ mois (sept. 2018--f\'ev. 2019).
 
 \begin{{figure}}[H]
     \centering
-    \includegraphics[width=0.84\linewidth]{{../assets/figures/fig07_forecast_ensemble.png}}
-    \caption{{Pr\'evision du CA mensuel sur $6$ mois : ensemble Top-3 inverse-MAPE vs mod\`ele Theta.}}
+    \includegraphics[width=0.88\linewidth]{{../assets/figures/fig07_forecast_ensemble.png}}
+    \caption{{Benchmark sans fuite de donn\'ees : Validation, Test hold-out et horizon $6$ mois.}}
     \label{{fig:fc}}
 \end{{figure}}
 
 \begin{{table}}[H]
 \centering
-\small
-\begin{{tabular}}{{@{{}}lrr@{{}}}}
+\scriptsize
+\begin{{tabular}}{{@{{}}lrrrr@{{}}}}
 \toprule
-Mod\`ele statistique & MAPE backtest (4 mois) & Poids ensemble \\
+Mod\`ele statistique & WAPE Val & WAPE Test & MAPE Test & MAE Test (BRL) \\
 \midrule
 {fc_table}
 \bottomrule
 \end{{tabular}}
-\caption{{Comparaison des erreurs MAPE sur les $4$ mois de validation.}}
+\caption{{Comparaison Validation vs Test hold-out (* mod\`ele retenu sur Validation uniquement).}}
 \label{{tab:fc}}
 \end{{table}}
 
-Analyse critique : \textbf{{Theta seul ($10{{,}}07\%$ MAPE)}} surperforme l'ensemble Top-3 ($13{{,}}00\%$), car \texttt{{AR1\_Drift}} d\'egrade la combinaison sur le plateau 2018. Sur septembre 2018--f\'evrier 2019, la pr\'evision converge entre $918\text{{ k}}$ et $1\,015\text{{ k BRL/mois}}$.
+Analyse critique : sur la phase de croissance (janv.--avr. 2018), \texttt{{Ensemble\_Top3\_Val}} domine la Validation ($5{{,}}14\%$ WAPE). Mais sur le plateau mai--ao\^ut 2018, l'extrapolation de tendance surestime la demande ($14{{,}}86\%$ WAPE en Test) alors que les mod\`eles de niveau dominent (\textbf{{Naive $4{{,}}71\%$}}, \textbf{{SES $5{{,}}22\%$}}, \textbf{{Theta $9{{,}}13\%$}}). En production, utiliser \texttt{{SES}}/\texttt{{Naive}} comme sc\'enario central conservateur et \texttt{{Ensemble\_Top3\_Val}} comme sc\'enario haut. Les intervalles utilisent $s = 82\,199\text{{ BRL}}$ sur $n = 8$ r\'esidus hors \'echantillon (approximation gaussienne $\sqrt{{h}}$).
 
 \subsection{{Agent MCP typ\'e et publication Power BI Service}}
 
-Le module \texttt{{ai\_agent/mcp\_server.py}} remplace le RAG na\"if sur tables par $5$ outils Python Pydantic ex\'ecutant des requ\^etes SQL param\'etr\'ees sur SQLite en lecture seule (tests pass\'es via \texttt{{test\_mcp\_server.py}}, rejet des injections valid\'e). Pour le bonus Power BI Service : ouvrir \texttt{{powerbi/Olist\_BI.pbip}} sous Windows, actualiser, enregistrer sous \texttt{{Olist\_BI.pbix}}, publier vers l'espace de travail universitaire et joindre les captures du rapport publi\'e.
+Le module \texttt{{ai\_agent/mcp\_server.py}} expose $8$ outils Python Pydantic ex\'ecutant des requ\^etes SQL param\'etr\'ees en lecture seule sur SQLite (aucun \emph{{fan-out}} apr\`es pr\'e-agr\'egation des avis et des articles). Les $7$ questions m\'etier de r\'ef\'erence et le rejet des injections passent dans \texttt{{test\_mcp\_server.py}} (le serveur stdio requiert le package optionnel \texttt{{mcp}}). Pour le livrable \texttt{{.pbix}} et le bonus Power BI Service : ouvrir \texttt{{powerbi/Olist\_BI.pbip}} sous Windows, actualiser, enregistrer sous \texttt{{Olist\_BI.pbix}} et joindre les captures Desktop.
 
 % =========================================================================
 % REFERENCES BIBLIOGRAPHIQUES

@@ -39,11 +39,13 @@ def main() -> None:
     est = fr(kpi["avg_estimated_days"], 2)
     rev = fr(kpi["avg_review_score"], 2)
     fr_sh = fr(kpi["freight_share_pct"], 2)
-    theta_m = fr(fc["model_mape_pct"]["Theta"], 2)
-    holt_m = fr(fc["model_mape_pct"]["Damped_Holt"], 2)
-    ar_m = fr(fc["model_mape_pct"]["AR1_Drift"], 2)
-    sn_m = fr(fc["model_mape_pct"]["Seasonal_Naive"], 2)
-    ens_m = fr(fc["ensemble_backtest_mape_pct"], 2)
+    naive_w = fr(fc["test_metrics"]["Naive"]["wape_pct"], 2)
+    ses_w = fr(fc["test_metrics"]["SES"]["wape_pct"], 2)
+    theta_w = fr(fc["test_metrics"]["Theta"]["wape_pct"], 2)
+    holt_w = fr(fc["test_metrics"]["Damped_Holt"]["wape_pct"], 2)
+    ens_w = fr(fc["test_metrics"]["Ensemble_Top3_Val"]["wape_pct"], 2)
+    ens_v = fr(fc["validation_metrics"]["Ensemble_Top3_Val"]["wape_pct"], 2)
+    sn_w = fr(fc["test_metrics"]["Seasonal_Naive"]["wape_pct"], 2)
 
     html = f"""<!doctype html>
 <html lang="fr">
@@ -368,7 +370,7 @@ def main() -> None:
           <div>
             <div class="bar-accent reveal" style="width:200px;height:16px;margin-bottom:34px;"></div>
             <h1 class="reveal d1">Olist<br/><span style="white-space:nowrap;">E-Commerce</span><br/>Intelligence</h1>
-            <p class="lead reveal d2" style="margin-top:34px;max-width:940px;">9 CSV bruts. 1 entrepot en constellation. 45 mesures DAX. 5 pages Power BI. Prevision 6 mois et agent MCP.</p>
+            <p class="lead reveal d2" style="margin-top:34px;max-width:940px;">9 CSV bruts. 1 entrepot en constellation. 47 mesures DAX. 5 pages Power BI. Prevision sans fuite et agent MCP.</p>
           </div>
           <div style="border-top:2px solid var(--ink);padding-top:22px;display:flex;justify-content:space-between;font-size:24px;">
             <strong>Aziz Tabakh · Wissal Jaaref · Ikbel Matmati</strong>
@@ -395,7 +397,7 @@ def main() -> None:
               <div class="big-l">Perimetre verifie</div>
               <ul class="swiss">
                 <li>Depot officiel <span class="mono">olist/work-at-olist-data</span></li>
-                <li>1 550 926 lignes brutes, 99 441 commandes</li>
+                <li>1 550 922 lignes brutes, 99 441 commandes</li>
                 <li>Zero donnee synthetique sur les ventes</li>
                 <li class="hot">Reponse en 4 actions concretes (slide 14)</li>
               </ul>
@@ -430,7 +432,7 @@ def main() -> None:
               <ul class="swiss" style="margin-top:auto;">
                 <li>Schema en constellation (11 tables)</li>
                 <li>Modele TMDL + Dim_Date</li>
-                <li>45 mesures DAX (0 warning)</li>
+                <li>47 mesures DAX (0 warning)</li>
                 <li>Validation SQL + prevision</li>
               </ul>
             </div>
@@ -508,7 +510,7 @@ def main() -> None:
       <section class="slide slide-ink" aria-label="KPI">
         <div class="inner">
           <div class="topbar"><span>06 / CHIFFRES CLES VERIFIES</span><span class="idx">07 / 14</span></div>
-          <h2 class="reveal" style="color:#FFFFFF;">SQLite = CSV = DAX (45 mesures)</h2>
+          <h2 class="reveal" style="color:#FFFFFF;">SQLite = CSV = DAX (47 mesures)</h2>
           <p class="lead reveal d1">Validation croisee : <span class="mono">validate_dw.py</span> + <span class="mono">lint_dax.py</span> (0 warning) + <span class="mono">validate_pbip.py</span> (0 erreur).</p>
           <div class="grid-4 reveal d2" style="margin-top:58px;">
             <div class="box-dark">
@@ -642,23 +644,24 @@ def main() -> None:
       <section class="slide slide-grid" aria-label="Bonus">
         <div class="inner">
           <div class="topbar"><span>12 / BONUS : PREVISION ET AGENT MCP</span><span class="idx">13 / 14</span></div>
-          <h2 class="reveal">Theta bat l'ensemble (10,07 % MAPE)</h2>
+          <h2 class="reveal">Benchmark sans fuite : Naive et SES battent la tendance</h2>
           <div class="grid-fig">
             <div class="fig-box reveal d1"><img src="../assets/figures/fig07_forecast_ensemble.png" alt="Prevision" /></div>
             <div class="reveal d2" style="display:flex;flex-direction:column;gap:22px;">
               <div class="box">
-                <div class="big-l">Backtest 4 mois (MAPE)</div>
-                <div class="mono" style="font-size:23px;line-height:1.75;">
-                  Theta seul : <strong class="accent">{theta_m} %</strong><br/>
-                  Damped Holt : {holt_m} %<br/>
-                  Ensemble Top-3 : {ens_m} %<br/>
-                  AR(1) + Drift : {ar_m} %<br/>
-                  Seasonal Naive : {sn_m} %
+                <div class="big-l">Test hold-out intact (WAPE)</div>
+                <div class="mono" style="font-size:22px;line-height:1.75;">
+                  Naive : <strong class="accent">{naive_w} %</strong><br/>
+                  SES : {ses_w} %<br/>
+                  Theta : {theta_w} %<br/>
+                  Damped Holt : {holt_w} %<br/>
+                  Ensemble_Top3_Val : {ens_w} % (Val {ens_v} %)<br/>
+                  Seasonal Naive : {sn_w} %
                 </div>
               </div>
               <div class="box" style="background:#0B0B0B;color:#fff;padding:24px 28px;">
                 <div class="big-l" style="color:var(--accent);">Agent FastMCP type</div>
-                <div style="font-size:22px;line-height:1.4;">5 outils Pydantic + SQL parametrees. Zero arithmetique LLM. Injections rejetees.</div>
+                <div style="font-size:22px;line-height:1.4;">8 outils Pydantic + SQL lecture seule. Zero fan-out. 7 questions verifiees.</div>
               </div>
             </div>
           </div>

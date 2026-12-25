@@ -454,7 +454,7 @@ svg {
           <div>
             <div class="bar-accent reveal" style="width:200px;height:16px;margin-bottom:34px;"></div>
             <h1 class="reveal d1">Olist<br/><span style="white-space:nowrap;">E-Commerce</span><br/>Intelligence</h1>
-            <p class="lead reveal d2" style="margin-top:34px;max-width:940px;">9 CSV bruts. 1 entrepot en constellation. 45 mesures DAX. 5 pages Power BI. Prevision 6 mois et agent MCP.</p>
+            <p class="lead reveal d2" style="margin-top:34px;max-width:940px;">9 CSV bruts. 1 entrepot en constellation. 47 mesures DAX. 5 pages Power BI. Prevision sans fuite et agent MCP.</p>
           </div>
           <div style="border-top:2px solid var(--ink);padding-top:22px;display:flex;justify-content:space-between;font-size:24px;">
             <strong>Aziz Tabakh · Wissal Jaaref · Ikbel Matmati</strong>
@@ -481,7 +481,7 @@ svg {
               <div class="big-l">Perimetre verifie</div>
               <ul class="swiss">
                 <li>Depot officiel <span class="mono">olist/work-at-olist-data</span></li>
-                <li>1 550 926 lignes brutes, 99 441 commandes</li>
+                <li>1 550 922 lignes brutes, 99 441 commandes</li>
                 <li>Zero donnee synthetique sur les ventes</li>
                 <li class="hot">Reponse en 4 actions concretes (slide 14)</li>
               </ul>
@@ -516,7 +516,7 @@ svg {
               <ul class="swiss" style="margin-top:auto;">
                 <li>Schema en constellation (11 tables)</li>
                 <li>Modele TMDL + Dim_Date</li>
-                <li>45 mesures DAX (0 warning)</li>
+                <li>47 mesures DAX (0 warning)</li>
                 <li>Validation SQL + prevision</li>
               </ul>
             </div>
@@ -594,7 +594,7 @@ svg {
       <section class="slide slide-ink" aria-label="KPI">
         <div class="inner">
           <div class="topbar"><span>06 / CHIFFRES CLES VERIFIES</span><span class="idx">07 / 14</span></div>
-          <h2 class="reveal" style="color:#FFFFFF;">SQLite = CSV = DAX (45 mesures)</h2>
+          <h2 class="reveal" style="color:#FFFFFF;">SQLite = CSV = DAX (47 mesures)</h2>
           <p class="lead reveal d1">Validation croisee : <span class="mono">validate_dw.py</span> + <span class="mono">lint_dax.py</span> (0 warning) + <span class="mono">validate_pbip.py</span> (0 erreur).</p>
           <div class="grid-4 reveal d2" style="margin-top:58px;">
             <div class="box-dark">
@@ -728,23 +728,24 @@ svg {
       <section class="slide slide-grid" aria-label="Bonus">
         <div class="inner">
           <div class="topbar"><span>12 / BONUS : PREVISION ET AGENT MCP</span><span class="idx">13 / 14</span></div>
-          <h2 class="reveal">Theta bat l'ensemble (10,07 % MAPE)</h2>
+          <h2 class="reveal">Benchmark sans fuite : Naive et SES battent la tendance</h2>
           <div class="grid-fig">
             <div class="fig-box reveal d1"><img src="../assets/figures/fig07_forecast_ensemble.png" alt="Prevision" /></div>
             <div class="reveal d2" style="display:flex;flex-direction:column;gap:22px;">
               <div class="box">
-                <div class="big-l">Backtest 4 mois (MAPE)</div>
-                <div class="mono" style="font-size:23px;line-height:1.75;">
-                  Theta seul : <strong class="accent">10,07 %</strong><br/>
-                  Damped Holt : 10,81 %<br/>
-                  Ensemble Top-3 : 13,00 %<br/>
-                  AR(1) + Drift : 25,72 %<br/>
-                  Seasonal Naive : 44,76 %
+                <div class="big-l">Test hold-out intact (WAPE)</div>
+                <div class="mono" style="font-size:22px;line-height:1.75;">
+                  Naive : <strong class="accent">4,71 %</strong><br/>
+                  SES : 5,22 %<br/>
+                  Theta : 9,13 %<br/>
+                  Damped Holt : 10,49 %<br/>
+                  Ensemble_Top3_Val : 14,86 % (Val 5,14 %)<br/>
+                  Seasonal Naive : 44,99 %
                 </div>
               </div>
               <div class="box" style="background:#0B0B0B;color:#fff;padding:24px 28px;">
                 <div class="big-l" style="color:var(--accent);">Agent FastMCP type</div>
-                <div style="font-size:22px;line-height:1.4;">5 outils Pydantic + SQL parametrees. Zero arithmetique LLM. Injections rejetees.</div>
+                <div style="font-size:22px;line-height:1.4;">8 outils Pydantic + SQL lecture seule. Zero fan-out. 7 questions verifiees.</div>
               </div>
             </div>
           </div>

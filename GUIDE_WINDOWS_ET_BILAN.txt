@@ -34,7 +34,7 @@ Etapes exactes sur Windows :
    Les 11 tables propres sont importees depuis data\warehouse\*.csv :
    Dim_Date, Dim_Geography, Dim_Customer, Dim_Product, Dim_Seller,
    Dim_Payment_Type, Fact_Orders, Fact_Order_Items, Fact_Payments,
-   Fact_Reviews, Fact_Forecast (+ table calculee _Measures avec 45 mesures DAX).
+   Fact_Reviews, Fact_Forecast (+ table calculee _Measures avec 47 mesures DAX).
 6. Verifier les points suivants :
    - Vue Donnees : types corrects (dates, nombres, textes), aucune erreur.
    - Vue Modele : 10 relations actives 1:* en filtrage unidirectionnel (Single),
@@ -45,7 +45,11 @@ Etapes exactes sur Windows :
      * Commandes livrees (Total Orders) : 96 478 (96 470 avec date)
      * Panier moyen (Average Order Value) : 137,04 BRL
      * Taux de retard (Late Delivery Rate %) : 6,77 %
-     * Score moyen avis (Avg Review Score) : 4,09 / 5
+     * Score moyen avis (Avg Review Score) : 4,09 / 5 (tous statuts) ; 4,16 / 5 (livres)
+     * Delai remise transporteur (Avg Carrier Handoff Days) : 2,85 j (1 325 inversions < 0 exclues)
+     * ATTENTION YoY : pour comparer 2018 vs 2017 sans biais, filtrer
+       Dim_Date[is_complete_month_olist] = 1 (sinon sep.-dec. 2018 vides faussent le total).
+     * Verifier les visuels Page 5 (Forecast) : Forecast Revenue filtre is_selected = 1.
 7. Si un visuel PBIR demande un ajustement (taille/titre/couleurs sous votre
    version exacte de Power BI Desktop), ajustez-le visuellement dans Desktop.
 8. Prendre les captures d'ecran demandees par le cahier des charges :
@@ -92,7 +96,7 @@ Reference : CAHIER-DES-CHARGES-DU-PROJET-POWER-BI.docx
                 (TMDL + PBIR + 45 DAX + 5 pages + theme IBCS).
                 Reste 1 action Windows : ouvrir et Enregistrer sous .pbix.
 [FAIT]    3. Fichiers sources utilises + references
-             -> data/raw/*.csv (9 CSV officiels Olist, 1 550 926 lignes)
+             -> data/raw/*.csv (9 CSV officiels Olist, 1 550 922 lignes)
              -> Source officielle : github.com/olist/work-at-olist-data
              -> Reference Kaggle : kaggle.com/datasets/olistbr/brazilian-ecommerce
 [FAIT]    4. Presentation du projet
@@ -116,7 +120,7 @@ Reference : CAHIER-DES-CHARGES-DU-PROJET-POWER-BI.docx
              -> Section 5 + powerbi/Olist_BI.SemanticModel/ (TMDL valide).
              * A completer sous Windows : capture d'ecran de la vue Modele Desktop.
 [FAIT]    Partie 5 : Mesures DAX (agregation, filtrage, calcul, temporel)
-             -> Section 6 + powerbi/dax/olist_measures.dax (45 mesures DAX, 0 warning lint_dax.py).
+             -> Section 6 + powerbi/dax/olist_measures.dax (47 mesures DAX, auditees dans docs/DAX_AUDIT.md).
 [FAIT*]   Partie 6 : Tableaux de bord interactifs, slicers, interpretation
              -> 5 pages PBIR + 6 figures haute resolution + section 7 du rapport.
              * A completer sous Windows : verifier le rendu live dans Desktop et

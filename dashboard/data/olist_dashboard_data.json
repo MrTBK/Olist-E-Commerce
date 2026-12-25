@@ -34,6 +34,7 @@
     "yoy_jan_aug_growth_pct": 141.13
   },
   "quality": {
+    "total_source_rows": 1550922,
     "sources": {
       "olist_orders_dataset.csv": {
         "raw_rows": 99441,
@@ -152,6 +153,7 @@
       "orders_missing_carrier_date": 1783,
       "orders_missing_delivered_date": 2965,
       "orders_negative_delivery_duration_nulled": 0,
+      "orders_negative_carrier_handoff_nulled": 1334,
       "order_items_nonpositive_price_or_negative_freight": 0,
       "payments_zero_or_negative_value": 9,
       "reviews_duplicate_pairs_removed": 0,
@@ -200,8 +202,94 @@
         "rows": 99224,
         "cols": 12
       }
-    }
+    },
+    "checks": [
+      {
+        "check": "Doublons cles primaires (11 tables)",
+        "metric": "0 doublon",
+        "status": "OK"
+      },
+      {
+        "check": "Orphelins cles etrangeres (8 jointures)",
+        "metric": "0 orphelin",
+        "status": "OK"
+      },
+      {
+        "check": "Ecart CA produits (CSV brut vs SQLite)",
+        "metric": "0,00 BRL",
+        "status": "OK"
+      },
+      {
+        "check": "Ecart fret (CSV brut vs SQLite)",
+        "metric": "0,00 BRL",
+        "status": "OK"
+      },
+      {
+        "check": "Commandes livrees sans date de livraison",
+        "metric": "8 isolees",
+        "status": "WARN"
+      },
+      {
+        "check": "Delais transporteur negatifs annules",
+        "metric": "1334 lignes",
+        "status": "WARN"
+      },
+      {
+        "check": "ZIP absents de geolocalisation (clients/vendeurs)",
+        "metric": "280 / 8",
+        "status": "WARN"
+      },
+      {
+        "check": "Produits sans categorie (remplaces par unknown)",
+        "metric": "610",
+        "status": "WARN"
+      }
+    ]
   },
+  "order_status": [
+    {
+      "status": "delivered",
+      "orders": 96478
+    },
+    {
+      "status": "shipped",
+      "orders": 1107
+    },
+    {
+      "status": "canceled",
+      "orders": 625
+    },
+    {
+      "status": "unavailable",
+      "orders": 609
+    },
+    {
+      "status": "invoiced",
+      "orders": 314
+    },
+    {
+      "status": "processing",
+      "orders": 301
+    },
+    {
+      "status": "created",
+      "orders": 5
+    },
+    {
+      "status": "approved",
+      "orders": 2
+    }
+  ],
+  "new_vs_repeat": [
+    {
+      "group": "Clients uniques (1 cmd)",
+      "customers": 90557
+    },
+    {
+      "group": "Clients recurrents (2+)",
+      "customers": 2801
+    }
+  ],
   "monthly": [
     {
       "month": "2017-01",
@@ -1033,7 +1121,7 @@
       "gmv": 226987.93,
       "freight": 20019.13,
       "late_pct": 10.5,
-      "avg_score": 4.14
+      "avg_score": 4.15
     },
     {
       "seller_id": "53243585",
@@ -1042,8 +1130,8 @@
       "orders": 348,
       "gmv": 217940.44,
       "freight": 12856.58,
-      "late_pct": 3.0,
-      "avg_score": 4.13
+      "late_pct": 3.4,
+      "avg_score": 4.19
     },
     {
       "seller_id": "4a3ca931",
@@ -1053,7 +1141,7 @@
       "gmv": 196882.12,
       "freight": 34338.31,
       "late_pct": 9.7,
-      "avg_score": 3.83
+      "avg_score": 3.85
     },
     {
       "seller_id": "fa1c13f2",
@@ -1072,8 +1160,8 @@
       "orders": 973,
       "gmv": 186570.05,
       "freight": 51236.64,
-      "late_pct": 8.9,
-      "avg_score": 3.35
+      "late_pct": 9.1,
+      "avg_score": 3.5
     },
     {
       "seller_id": "7e93a43e",
@@ -1092,8 +1180,8 @@
       "orders": 1311,
       "gmv": 159816.87,
       "freight": 24889.91,
-      "late_pct": 6.4,
-      "avg_score": 4.07
+      "late_pct": 6.6,
+      "avg_score": 4.18
     },
     {
       "seller_id": "7a67c85e",
@@ -1112,8 +1200,8 @@
       "orders": 910,
       "gmv": 138208.56,
       "freight": 33716.4,
-      "late_pct": 6.7,
-      "avg_score": 3.87
+      "late_pct": 7.9,
+      "avg_score": 4.01
     },
     {
       "seller_id": "955fee92",
@@ -1122,8 +1210,8 @@
       "orders": 1261,
       "gmv": 131836.71,
       "freight": 24769.77,
-      "late_pct": 6.5,
-      "avg_score": 4.09
+      "late_pct": 6.1,
+      "avg_score": 4.2
     },
     {
       "seller_id": "46dc3b2c",
@@ -1132,8 +1220,8 @@
       "orders": 503,
       "gmv": 122811.38,
       "freight": 11351.5,
-      "late_pct": 5.5,
-      "avg_score": 4.26
+      "late_pct": 5.8,
+      "avg_score": 4.27
     },
     {
       "seller_id": "6560211a",
@@ -1142,8 +1230,8 @@
       "orders": 1819,
       "gmv": 120702.83,
       "freight": 27348.11,
-      "late_pct": 5.1,
-      "avg_score": 3.95
+      "late_pct": 5.3,
+      "avg_score": 3.98
     }
   ],
   "review_dist": [
@@ -1169,6 +1257,8 @@
     }
   ],
   "forecast_metrics": {
+    "methodology": "Strict chronological split: validation (2018-01..2018-04) selects model/weights; hold-out test (2018-05..2018-08) evaluates without leakage.",
+    "interval_method": "Approximate Gaussian random-walk-scaled intervals (z * s * sqrt(h)) from n=8 rolling-origin 1-step-ahead residuals (val + test).",
     "training_months": [
       "2017-01",
       "2017-02",
@@ -1191,31 +1281,311 @@
       "2018-07",
       "2018-08"
     ],
-    "backtest_months": [
+    "validation_months": [
+      "2018-01",
+      "2018-02",
+      "2018-03",
+      "2018-04"
+    ],
+    "validation_actuals": [
+      924645.0,
+      826437.13,
+      953356.25,
+      973534.09
+    ],
+    "test_months": [
       "2018-05",
       "2018-06",
       "2018-07",
       "2018-08"
     ],
-    "backtest_actuals": [
+    "test_actuals": [
       977544.69,
       856077.86,
       867953.46,
       838576.64
     ],
-    "model_mape_pct": {
-      "Theta": 10.07,
-      "Damped_Holt": 10.81,
-      "AR1_Drift": 25.72,
-      "Seasonal_Naive": 44.76
+    "best_single_model_val": "Holt",
+    "selected_model": "Ensemble_Top3_Val",
+    "ensemble_top2_val_weights": {
+      "Holt": 0.5733,
+      "AR1_Drift": 0.4267
     },
-    "top3_weights": {
-      "Theta": 0.4304,
-      "Damped_Holt": 0.4011,
-      "AR1_Drift": 0.1685
+    "ensemble_top3_val_weights": {
+      "Holt": 0.4045,
+      "AR1_Drift": 0.301,
+      "Theta": 0.2945
     },
-    "ensemble_backtest_mape_pct": 13.0,
-    "residual_std_brl": 61924.0,
+    "validation_metrics": {
+      "Ensemble_Top3_Val": {
+        "mae_brl": 47231.94,
+        "rmse_brl": 63825.56,
+        "wape_pct": 5.14,
+        "mape_pct": 5.45,
+        "mape_zero_actuals_skipped": 0
+      },
+      "Holt": {
+        "mae_brl": 49739.4,
+        "rmse_brl": 71912.11,
+        "wape_pct": 5.41,
+        "mape_pct": 5.79,
+        "mape_zero_actuals_skipped": 0
+      },
+      "Ensemble_Top2_Val": {
+        "mae_brl": 55558.94,
+        "rmse_brl": 70594.02,
+        "wape_pct": 6.04,
+        "mape_pct": 6.34,
+        "mape_zero_actuals_skipped": 0
+      },
+      "AR1_Drift": {
+        "mae_brl": 66815.09,
+        "rmse_brl": 78083.21,
+        "wape_pct": 7.27,
+        "mape_pct": 7.46,
+        "mape_zero_actuals_skipped": 0
+      },
+      "Theta": {
+        "mae_brl": 68299.28,
+        "rmse_brl": 75557.61,
+        "wape_pct": 7.43,
+        "mape_pct": 7.59,
+        "mape_zero_actuals_skipped": 0
+      },
+      "Damped_Holt": {
+        "mae_brl": 78589.19,
+        "rmse_brl": 97233.51,
+        "wape_pct": 8.55,
+        "mape_pct": 8.76,
+        "mape_zero_actuals_skipped": 0
+      },
+      "SES": {
+        "mae_brl": 93743.69,
+        "rmse_brl": 103120.94,
+        "wape_pct": 10.2,
+        "mape_pct": 10.17,
+        "mape_zero_actuals_skipped": 0
+      },
+      "Moving_Avg_3": {
+        "mae_brl": 97511.52,
+        "rmse_brl": 103863.64,
+        "wape_pct": 10.6,
+        "mape_pct": 10.51,
+        "mape_zero_actuals_skipped": 0
+      },
+      "Naive": {
+        "mae_brl": 110979.16,
+        "rmse_brl": 128069.36,
+        "wape_pct": 12.07,
+        "mape_pct": 12.19,
+        "mape_zero_actuals_skipped": 0
+      },
+      "Seasonal_Naive": {
+        "mae_brl": 658020.54,
+        "rmse_brl": 664262.21,
+        "wape_pct": 71.56,
+        "mape_pct": 71.72,
+        "mape_zero_actuals_skipped": 0
+      }
+    },
+    "test_metrics": {
+      "Naive": {
+        "mae_brl": 41682.46,
+        "rmse_brl": 62797.9,
+        "wape_pct": 4.71,
+        "mape_pct": 4.87,
+        "mape_zero_actuals_skipped": 0
+      },
+      "SES": {
+        "mae_brl": 46186.92,
+        "rmse_brl": 62244.76,
+        "wape_pct": 5.22,
+        "mape_pct": 5.35,
+        "mape_zero_actuals_skipped": 0
+      },
+      "Moving_Avg_3": {
+        "mae_brl": 75387.53,
+        "rmse_brl": 78360.0,
+        "wape_pct": 8.52,
+        "mape_pct": 8.6,
+        "mape_zero_actuals_skipped": 0
+      },
+      "Theta": {
+        "mae_brl": 80790.01,
+        "rmse_brl": 94496.51,
+        "wape_pct": 9.13,
+        "mape_pct": 9.4,
+        "mape_zero_actuals_skipped": 0
+      },
+      "Damped_Holt": {
+        "mae_brl": 92855.99,
+        "rmse_brl": 108404.56,
+        "wape_pct": 10.49,
+        "mape_pct": 10.81,
+        "mape_zero_actuals_skipped": 0
+      },
+      "Holt": {
+        "mae_brl": 100072.45,
+        "rmse_brl": 115433.16,
+        "wape_pct": 11.31,
+        "mape_pct": 11.48,
+        "mape_zero_actuals_skipped": 0
+      },
+      "Ensemble_Top3_Val": {
+        "mae_brl": 131501.21,
+        "rmse_brl": 141623.81,
+        "wape_pct": 14.86,
+        "mape_pct": 15.15,
+        "mape_zero_actuals_skipped": 0
+      },
+      "Ensemble_Top2_Val": {
+        "mae_brl": 152671.53,
+        "rmse_brl": 162376.9,
+        "wape_pct": 17.25,
+        "mape_pct": 17.55,
+        "mape_zero_actuals_skipped": 0
+      },
+      "AR1_Drift": {
+        "mae_brl": 223354.58,
+        "rmse_brl": 232656.94,
+        "wape_pct": 25.24,
+        "mape_pct": 25.72,
+        "mape_zero_actuals_skipped": 0
+      },
+      "Seasonal_Naive": {
+        "mae_brl": 398146.7,
+        "rmse_brl": 405181.22,
+        "wape_pct": 44.99,
+        "mape_pct": 44.76,
+        "mape_zero_actuals_skipped": 0
+      }
+    },
+    "validation_predictions": {
+      "Naive": [
+        726033.19,
+        924645.0,
+        826437.13,
+        953356.25
+      ],
+      "Seasonal_Naive": [
+        111798.36,
+        234223.4,
+        359198.85,
+        340669.68
+      ],
+      "Moving_Avg_3": [
+        787348.74,
+        879481.19,
+        825705.11,
+        901479.46
+      ],
+      "SES": [
+        769318.08,
+        885813.27,
+        841281.17,
+        925337.48
+      ],
+      "Holt": [
+        886954.22,
+        963082.98,
+        953079.58,
+        997878.39
+      ],
+      "Damped_Holt": [
+        761059.63,
+        923866.58,
+        918256.95,
+        955291.45
+      ],
+      "Theta": [
+        821420.1,
+        914381.88,
+        889084.2,
+        955778.65
+      ],
+      "AR1_Drift": [
+        931144.84,
+        946561.11,
+        1027322.46,
+        1040204.41
+      ],
+      "Ensemble_Top2_Val": [
+        905808.42,
+        956033.82,
+        984755.76,
+        1015937.05
+      ],
+      "Ensemble_Top3_Val": [
+        880954.64,
+        943766.62,
+        956578.87,
+        998219.38
+      ]
+    },
+    "test_predictions": {
+      "Naive": [
+        973534.09,
+        977544.69,
+        856077.86,
+        867953.46
+      ],
+      "Seasonal_Naive": [
+        489338.25,
+        421923.37,
+        481604.52,
+        554699.7
+      ],
+      "Moving_Avg_3": [
+        917775.82,
+        968145.01,
+        935718.88,
+        900525.34
+      ],
+      "SES": [
+        961484.94,
+        973529.75,
+        885440.83,
+        872325.3
+      ],
+      "Holt": [
+        1029907.5,
+        1044445.67,
+        981977.7,
+        884111.61
+      ],
+      "Damped_Holt": [
+        987056.95,
+        1010759.57,
+        999110.68,
+        914649.4
+      ],
+      "Theta": [
+        993731.14,
+        1010171.69,
+        940833.71,
+        918576.14
+      ],
+      "AR1_Drift": [
+        1091014.42,
+        1131982.57,
+        1135597.4,
+        1074976.59
+      ],
+      "Ensemble_Top2_Val": [
+        1055979.14,
+        1081793.83,
+        1047520.49,
+        965545.32
+      ],
+      "Ensemble_Top3_Val": [
+        1037646.06,
+        1060699.9,
+        1016099.43,
+        951712.11
+      ]
+    },
+    "residual_std_brl": 82198.67,
+    "residual_sample_size": 8,
     "forecast_months": [
       "2018-09",
       "2018-10",
@@ -1224,13 +1594,35 @@
       "2019-01",
       "2019-02"
     ],
-    "forecast_ensemble_brl": [
-      917903.88,
-      943269.89,
-      963051.01,
-      980859.63,
-      997923.09,
-      1014665.82
+    "forecast_selected_brl": [
+      910388.92,
+      937081.11,
+      954138.75,
+      967962.15,
+      980699.84,
+      993073.06
+    ],
+    "forecast_selected_lower80": [
+      805043.1,
+      788099.62,
+      771674.45,
+      757270.52,
+      745139.43,
+      735029.56
+    ],
+    "forecast_selected_upper80": [
+      1015734.74,
+      1086062.59,
+      1136603.06,
+      1178653.78,
+      1216260.24,
+      1251116.55
+    ],
+    "limitations": [
+      "Short historical series (20 complete monthly observations, < 2 full seasonal cycles).",
+      "Black Friday (2017-11) creates a single structural peak; Seasonal Naive fails during rapid 2017-2018 growth.",
+      "Prediction intervals rely on only n=8 rolling-origin 1-step residuals assuming homoscedastic uncorrelated errors.",
+      "Forecasts exclude exogenous shocks (marketing spend, logistics strikes, holidays)."
     ]
   },
   "forecast_series": [
@@ -1456,13 +1848,63 @@
     },
     {
       "month": "2018-09",
-      "model": "Ensemble_Top3_InvMAPE",
-      "type": "Ensemble_Forecast",
-      "value": 917903.88,
-      "low80": 838542.08,
-      "high80": 997265.68,
-      "low95": 796532.84,
-      "high95": 1039274.93
+      "model": "Ensemble_Top2_Val",
+      "type": "Ensemble_Comparison",
+      "value": 918844.92,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2018-09",
+      "model": "Ensemble_Top3_Val",
+      "type": "Selected_Forecast",
+      "value": 910388.92,
+      "low80": 805043.1,
+      "high80": 1015734.74,
+      "low95": 749279.53,
+      "high95": 1071498.32
+    },
+    {
+      "month": "2018-09",
+      "model": "Holt",
+      "type": "Model_Forecast",
+      "value": 840777.86,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2018-09",
+      "model": "Moving_Avg_3",
+      "type": "Model_Forecast",
+      "value": 854202.65,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2018-09",
+      "model": "Naive",
+      "type": "Model_Forecast",
+      "value": 838576.64,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2018-09",
+      "model": "SES",
+      "type": "Model_Forecast",
+      "value": 847013.81,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
     },
     {
       "month": "2018-09",
@@ -1478,7 +1920,7 @@
       "month": "2018-09",
       "model": "Theta",
       "type": "Model_Forecast",
-      "value": 904381.22,
+      "value": 890133.49,
       "low80": null,
       "high80": null,
       "low95": null,
@@ -1506,13 +1948,63 @@
     },
     {
       "month": "2018-10",
-      "model": "Ensemble_Top3_InvMAPE",
-      "type": "Ensemble_Forecast",
-      "value": 943269.89,
-      "low80": 831035.36,
-      "high80": 1055504.43,
-      "low95": 771625.32,
-      "high95": 1114914.47
+      "model": "Ensemble_Top2_Val",
+      "type": "Ensemble_Comparison",
+      "value": 947988.31,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2018-10",
+      "model": "Ensemble_Top3_Val",
+      "type": "Selected_Forecast",
+      "value": 937081.11,
+      "low80": 788099.62,
+      "high80": 1086062.59,
+      "low95": 709238.02,
+      "high95": 1164924.2
+    },
+    {
+      "month": "2018-10",
+      "model": "Holt",
+      "type": "Model_Forecast",
+      "value": 824765.09,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2018-10",
+      "model": "Moving_Avg_3",
+      "type": "Model_Forecast",
+      "value": 854202.65,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2018-10",
+      "model": "Naive",
+      "type": "Model_Forecast",
+      "value": 838576.64,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2018-10",
+      "model": "SES",
+      "type": "Model_Forecast",
+      "value": 847013.81,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
     },
     {
       "month": "2018-10",
@@ -1528,7 +2020,7 @@
       "month": "2018-10",
       "model": "Theta",
       "type": "Model_Forecast",
-      "value": 925201.82,
+      "value": 910954.08,
       "low80": null,
       "high80": null,
       "low95": null,
@@ -1556,13 +2048,63 @@
     },
     {
       "month": "2018-11",
-      "model": "Ensemble_Top3_InvMAPE",
-      "type": "Ensemble_Forecast",
-      "value": 963051.01,
-      "low80": 825592.33,
-      "high80": 1100509.68,
-      "low95": 752830.19,
-      "high95": 1173271.82
+      "model": "Ensemble_Top2_Val",
+      "type": "Ensemble_Comparison",
+      "value": 963475.04,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2018-11",
+      "model": "Ensemble_Top3_Val",
+      "type": "Selected_Forecast",
+      "value": 954138.75,
+      "low80": 771674.45,
+      "high80": 1136603.06,
+      "low95": 675089.09,
+      "high95": 1233188.41
+    },
+    {
+      "month": "2018-11",
+      "model": "Holt",
+      "type": "Model_Forecast",
+      "value": 808752.32,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2018-11",
+      "model": "Moving_Avg_3",
+      "type": "Model_Forecast",
+      "value": 854202.65,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2018-11",
+      "model": "Naive",
+      "type": "Model_Forecast",
+      "value": 838576.64,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2018-11",
+      "model": "SES",
+      "type": "Model_Forecast",
+      "value": 847013.81,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
     },
     {
       "month": "2018-11",
@@ -1578,7 +2120,7 @@
       "month": "2018-11",
       "model": "Theta",
       "type": "Model_Forecast",
-      "value": 946022.41,
+      "value": 931774.68,
       "low80": null,
       "high80": null,
       "low95": null,
@@ -1606,13 +2148,63 @@
     },
     {
       "month": "2018-12",
-      "model": "Ensemble_Top3_InvMAPE",
-      "type": "Ensemble_Forecast",
-      "value": 980859.63,
-      "low80": 822136.03,
-      "high80": 1139583.23,
-      "low95": 738117.55,
-      "high95": 1223601.72
+      "model": "Ensemble_Top2_Val",
+      "type": "Ensemble_Comparison",
+      "value": 974377.34,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2018-12",
+      "model": "Ensemble_Top3_Val",
+      "type": "Selected_Forecast",
+      "value": 967962.15,
+      "low80": 757270.52,
+      "high80": 1178653.78,
+      "low95": 645743.36,
+      "high95": 1290180.94
+    },
+    {
+      "month": "2018-12",
+      "model": "Holt",
+      "type": "Model_Forecast",
+      "value": 792739.55,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2018-12",
+      "model": "Moving_Avg_3",
+      "type": "Model_Forecast",
+      "value": 854202.65,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2018-12",
+      "model": "Naive",
+      "type": "Model_Forecast",
+      "value": 838576.64,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2018-12",
+      "model": "SES",
+      "type": "Model_Forecast",
+      "value": 847013.81,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
     },
     {
       "month": "2018-12",
@@ -1628,7 +2220,7 @@
       "month": "2018-12",
       "model": "Theta",
       "type": "Model_Forecast",
-      "value": 966843.01,
+      "value": 952595.27,
       "low80": null,
       "high80": null,
       "low95": null,
@@ -1656,13 +2248,63 @@
     },
     {
       "month": "2019-01",
-      "model": "Ensemble_Top3_InvMAPE",
-      "type": "Ensemble_Forecast",
-      "value": 997923.09,
-      "low80": 820464.71,
-      "high80": 1175381.47,
-      "low95": 726529.19,
-      "high95": 1269316.99
+      "model": "Ensemble_Top2_Val",
+      "type": "Ensemble_Comparison",
+      "value": 983740.66,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2019-01",
+      "model": "Ensemble_Top3_Val",
+      "type": "Selected_Forecast",
+      "value": 980699.84,
+      "low80": 745139.43,
+      "high80": 1216260.24,
+      "low95": 620448.28,
+      "high95": 1340951.39
+    },
+    {
+      "month": "2019-01",
+      "model": "Holt",
+      "type": "Model_Forecast",
+      "value": 776726.78,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2019-01",
+      "model": "Moving_Avg_3",
+      "type": "Model_Forecast",
+      "value": 854202.65,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2019-01",
+      "model": "Naive",
+      "type": "Model_Forecast",
+      "value": 838576.64,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2019-01",
+      "model": "SES",
+      "type": "Model_Forecast",
+      "value": 847013.81,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
     },
     {
       "month": "2019-01",
@@ -1678,7 +2320,7 @@
       "month": "2019-01",
       "model": "Theta",
       "type": "Model_Forecast",
-      "value": 987663.6,
+      "value": 973415.87,
       "low80": null,
       "high80": null,
       "low95": null,
@@ -1706,13 +2348,63 @@
     },
     {
       "month": "2019-02",
-      "model": "Ensemble_Top3_InvMAPE",
-      "type": "Ensemble_Forecast",
-      "value": 1014665.82,
-      "low80": 820269.91,
-      "high80": 1209061.74,
-      "low95": 717368.7,
-      "high95": 1311962.95
+      "model": "Ensemble_Top2_Val",
+      "type": "Ensemble_Comparison",
+      "value": 992587.37,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2019-02",
+      "model": "Ensemble_Top3_Val",
+      "type": "Selected_Forecast",
+      "value": 993073.06,
+      "low80": 735029.56,
+      "high80": 1251116.55,
+      "low95": 598437.25,
+      "high95": 1387708.87
+    },
+    {
+      "month": "2019-02",
+      "model": "Holt",
+      "type": "Model_Forecast",
+      "value": 760714.01,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2019-02",
+      "model": "Moving_Avg_3",
+      "type": "Model_Forecast",
+      "value": 854202.65,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2019-02",
+      "model": "Naive",
+      "type": "Model_Forecast",
+      "value": 838576.64,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
+    },
+    {
+      "month": "2019-02",
+      "model": "SES",
+      "type": "Model_Forecast",
+      "value": 847013.81,
+      "low80": null,
+      "high80": null,
+      "low95": null,
+      "high95": null
     },
     {
       "month": "2019-02",
@@ -1728,7 +2420,7 @@
       "month": "2019-02",
       "model": "Theta",
       "type": "Model_Forecast",
-      "value": 1008484.2,
+      "value": 994236.46,
       "low80": null,
       "high80": null,
       "low95": null,

@@ -79,11 +79,39 @@
                       "Entity": "Fact_Forecast"
                     }
                   },
-                  "Property": "mape_backtest"
+                  "Property": "wape_val"
                 }
               },
-              "queryRef": "Fact_Forecast.mape_backtest",
-              "nativeQueryRef": "mape_backtest"
+              "queryRef": "Fact_Forecast.wape_val",
+              "nativeQueryRef": "wape_val"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Fact_Forecast"
+                    }
+                  },
+                  "Property": "wape_test"
+                }
+              },
+              "queryRef": "Fact_Forecast.wape_test",
+              "nativeQueryRef": "wape_test"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Fact_Forecast"
+                    }
+                  },
+                  "Property": "mape_test"
+                }
+              },
+              "queryRef": "Fact_Forecast.mape_test",
+              "nativeQueryRef": "mape_test"
             },
             {
               "field": {
@@ -118,7 +146,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Detail des previsions et erreurs MAPE'"
+                  "Value": "'Detail des previsions et erreurs validation / test'"
                 }
               }
             }

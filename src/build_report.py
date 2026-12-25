@@ -224,7 +224,7 @@ def main() -> None:
         [
             ["Domaine d'etude", "Commerce electronique (marketplace bresilienne Olist, 2016-2018)"],
             ["Equipe projet (3 membres)", "Membre 1 : Data Engineering & ETL | Membre 2 : Modele & DAX | Membre 3 : Visualisation & IA"],
-            ["Volume traite", "9 fichiers CSV officiels, 1 550 926 lignes brutes -> 10 tables propres + Fact_Forecast"],
+            ["Volume traite", "9 fichiers CSV officiels, 1 550 922 lignes brutes -> 10 tables propres + Fact_Forecast"],
             ["Outils principaux", "Power BI (PBIP / TMDL / PBIR), Power Query (M), DAX, Python, SQLite, FastMCP (bonus)"],
             ["Livrables", "Olist_BI.pbip (export .pbix Windows), donnees sources, dashboard web, rapport et soutenance"],
         ],
@@ -381,7 +381,7 @@ def main() -> None:
         ["Repeat Customer Rate %", "DIVIDE ( [Repeat Customers], [Unique Customers], BLANK () )", "Part de clients uniques > 1 commande", "Retention"],
         ["Late Delivery Rate %", "DIVIDE ( [Late Orders], [Delivered With Date], BLANK () )", "Part des retards (sur 96 470 dates valides)", "SLA logistique"],
         ["Avg Review Score", "AVERAGE ( 'Fact_Reviews'[review_score] )", "Note moyenne dedoublonnee (1 a 5)", "Satisfaction"],
-        ["Forecast Revenue", "CALCULATE ( SUM ( 'Fact_Forecast'[value] ), 'Fact_Forecast'[model_name] = \"Ensemble_Top3_InvMAPE\" )", "Prevision mensuelle Top-3 inv-MAPE", "Prevision 6 mois"],
+        ["Forecast Revenue", "CALCULATE ( SUM ( 'Fact_Forecast'[value] ), 'Fact_Forecast'[is_selected] = 1 )", "Prevision mensuelle modele selectionne", "Prevision 6 mois"],
     ]
     add_table(doc, ["Mesure DAX", "Formule DAX", "Explication", "KPI associe"], dax_sample, [1.45, 2.75, 1.55, 1.15])
     add_p(doc, "Le catalogue complet des 42 mesures est fourni dans powerbi/dax/olist_measures.dax et integre dans powerbi/Olist_BI.SemanticModel/definition/tables/_Measures.tmdl.")
@@ -445,16 +445,18 @@ def main() -> None:
 
     # ── BONUS ────────────────────────────────────────────────────────────────
     add_h1(doc, "Bonus : Prevision classique, agent MCP type et publication Power BI Service")
-    add_h2(doc, "B.1 Prevision mensuelle inverse-MAPE (Fact_Forecast)")
-    add_p(doc, "Quatre modeles statistiques classiques (Seasonal Naive, Damped Holt, Theta, AR(1) + drift) ont ete evalues en backtest rolling-origin sur les 4 derniers mois complets (mai a aout 2018).")
-    add_fig(doc, "fig07_forecast_ensemble.png", "Figure 9 : Prevision du CA mensuel sur 6 mois (ensemble Top-3 inverse-MAPE vs modele Theta).", 6.6)
-    fc_rows = [[m, f"{err:.2f} %", f"{fc['top3_weights'].get(m, 0)*100:.1f} %" if m in fc["top3_weights"] else "exclu"] for m, err in fc["model_mape_pct"].items()]
-    fc_rows.append(["Ensemble Top-3 inv-MAPE", f"{fc['ensemble_backtest_mape_pct']:.2f} %", "100,0 %"])
-    add_table(doc, ["Modele", "MAPE backtest (4 mois)", "Poids d'ensemble"], fc_rows, [2.4, 2.0, 2.5])
-    add_p(doc, "Analyse critique : le modele Theta seul obtient la meilleure erreur (10,07 % MAPE), devant l'ensemble Top-3 (13,00 %) penalise par AR1_Drift sur le plateau 2018. Sur un horizon de 6 mois (sept. 2018 a fev. 2019), la prevision converge entre 918 k et 1 015 k BRL/mois.")
+    add_h2(doc, "B.1 Prevision mensuelle sans fuite de donnees (Fact_Forecast)")
+    add_p(doc, "Huit modeles classiques et deux ensembles ont ete evalues selon une separation chronologique stricte : Validation (janv.-avr. 2018) pour selectionner modele et poids, Test hold-out intact (mai-aout 2018) sans fuite de donnees, puis horizon de 6 mois.")
+    add_fig(doc, "fig07_forecast_ensemble.png", "Figure 9 : Benchmark sans fuite de donnees (Validation vs Test hold-out vs horizon 6 mois).", 6.6)
+    fc_rows = [
+        [m + (" *" if m == fc["selected_model"] else ""), f"{fc['validation_metrics'][m]['wape_pct']:.2f} %", f"{tv['wape_pct']:.2f} %", f"{tv['mape_pct']:.2f} %"]
+        for m, tv in fc["test_metrics"].items()
+    ]
+    add_table(doc, ["Modele", "WAPE Val", "WAPE Test", "MAPE Test"], fc_rows, [2.4, 1.5, 1.5, 1.5])
+    add_p(doc, "Analyse critique : Ensemble_Top3_Val remporte la Validation (5,14 % WAPE) sur la phase de croissance, mais surestime le plateau mai-aout 2018 (14,86 % WAPE en Test hold-out), ou Naive (4,71 %) et SES (5,22 %) dominent devant Theta (9,13 %).")
 
-    add_h2(doc, "B.2 Couche IA deterministe (FastMCP + SQL parametre)")
-    add_p(doc, "Conformement a l'architecture de reference, le module ai_agent/mcp_server.py remplace le RAG naif sur tables par 5 outils Python types (Pydantic) executant des requetes SQL parametrees sur SQLite (get_kpi_summary, get_revenue_by_dimension, get_logistics_performance, get_forecast_metrics, get_monthly_trend). Les tests unitaires (ai_agent/test_mcp_server.py) confirment la parite exacte des KPI et le rejet des parametres invalides.")
+    add_h2(doc, "B.2 Couche IA deterministe (FastMCP + SQL lecture seule)")
+    add_p(doc, "Le module ai_agent/mcp_server.py expose 8 outils Python types (Pydantic) executant des requetes SQL parametrees sans fan-out sur SQLite (get_kpi_summary, get_repeat_customer_metrics, get_revenue_by_dimension, get_logistics_performance, get_seller_performance, get_forecast_metrics, get_monthly_trend, get_data_quality_summary). Les tests unitaires (ai_agent/test_mcp_server.py) verifient les 7 questions metier et le rejet des injections.")
 
     add_h2(doc, "B.3 Guide de publication Power BI Service (a finaliser sous Windows)")
     add_bullet(doc, "1. Ouvrir powerbi/Olist_BI.pbip dans Power BI Desktop sur Windows et verifier le parametre 'Source Folder'.")

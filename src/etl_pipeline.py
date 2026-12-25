@@ -416,6 +416,7 @@ def main() -> None:
     order_customer_map: dict[str, str] = {}
     fact_orders: list[dict] = []
     negative_delivery = 0
+    negative_carrier_handoff = 0
     missing_approved = 0
     missing_carrier = 0
     missing_delivered = 0
@@ -451,7 +452,10 @@ def main() -> None:
                 max_purchase_date = pd_date
 
         approval_hours = round((a_dt - p_dt).total_seconds() / 3600.0, 2) if (p_dt and a_dt) else ""
-        carrier_days = round((c_dt - a_dt).total_seconds() / 86400.0, 2) if (a_dt and c_dt) else ""
+        carrier_days: float | str = round((c_dt - a_dt).total_seconds() / 86400.0, 2) if (a_dt and c_dt) else ""
+        if isinstance(carrier_days, float) and carrier_days < 0:
+            negative_carrier_handoff += 1
+            carrier_days = ""
         delivery_days_num: float | None = None
         estimated_days_num: float | None = None
         delay_days_num: float | None = None
@@ -495,6 +499,7 @@ def main() -> None:
     quality["anomalies"]["orders_missing_carrier_date"] = missing_carrier
     quality["anomalies"]["orders_missing_delivered_date"] = missing_delivered
     quality["anomalies"]["orders_negative_delivery_duration_nulled"] = negative_delivery
+    quality["anomalies"]["orders_negative_carrier_handoff_nulled"] = negative_carrier_handoff
     quality["transformations"]["order_status_distribution"] = dict(status_counts)
     quality["transformations"]["order_date_range"] = [
         min_purchase_date.isoformat() if min_purchase_date else "",
