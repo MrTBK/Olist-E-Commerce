@@ -1,0 +1,39 @@
+relationship ef505b52-70be-56dc-a9c6-681d120d2bda
+	fromColumn: Fact_Orders.purchase_date
+	toColumn: Dim_Date.date_key
+
+relationship ea718db5-344f-5551-96b6-09d616f36559
+	fromColumn: Fact_Orders.customer_id
+	toColumn: Dim_Customer.customer_id
+
+relationship 8a826a89-5a79-555a-8f78-9d237fc222c0
+	fromColumn: Dim_Customer.zip_code_prefix
+	toColumn: Dim_Geography.zip_code_prefix
+
+relationship fb06c299-b571-5f0b-a139-0cc1e564f345
+	fromColumn: Fact_Order_Items.order_id
+	toColumn: Fact_Orders.order_id
+
+relationship ec37a28b-fb59-5b40-8141-1ae39254c9ca
+	fromColumn: Fact_Order_Items.product_id
+	toColumn: Dim_Product.product_id
+
+relationship 4698b927-d2bd-5433-99ed-e8e08ba4d4b0
+	fromColumn: Fact_Order_Items.seller_id
+	toColumn: Dim_Seller.seller_id
+
+relationship 74736cdb-ef6c-56bc-84f6-984191d6dd94
+	fromColumn: Fact_Payments.order_id
+	toColumn: Fact_Orders.order_id
+
+relationship 3d1f00f3-ccf4-54f5-8ac2-3b1865c85d5e
+	fromColumn: Fact_Payments.payment_type
+	toColumn: Dim_Payment_Type.payment_type
+
+relationship c078f9a9-2778-5bd5-bc48-9cf9d03f1ce5
+	fromColumn: Fact_Reviews.order_id
+	toColumn: Fact_Orders.order_id
+
+relationship de91da76-8e99-5c2b-a23a-9bc2bdc15a90
+	fromColumn: Fact_Forecast.month_date
+	toColumn: Dim_Date.date_key

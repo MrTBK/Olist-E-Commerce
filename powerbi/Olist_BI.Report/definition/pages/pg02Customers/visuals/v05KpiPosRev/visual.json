@@ -1,0 +1,60 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "v05KpiPosRev",
+  "position": {
+    "x": 960,
+    "y": 86,
+    "z": 1003,
+    "width": 296,
+    "height": 104,
+    "tabOrder": 4
+  },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "_Measures"
+                    }
+                  },
+                  "Property": "Positive Reviews %"
+                }
+              },
+              "queryRef": "_Measures.Positive Reviews %",
+              "nativeQueryRef": "Positive Reviews %"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Part avis 4-5 etoiles'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

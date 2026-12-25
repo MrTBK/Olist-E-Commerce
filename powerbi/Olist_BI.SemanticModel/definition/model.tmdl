@@ -1,0 +1,21 @@
+model Model
+	culture: fr-FR
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+ref table Dim_Date
+ref table Dim_Geography
+ref table Dim_Customer
+ref table Dim_Product
+ref table Dim_Seller
+ref table Dim_Payment_Type
+ref table Fact_Orders
+ref table Fact_Order_Items
+ref table Fact_Payments
+ref table Fact_Reviews
+ref table Fact_Forecast
+ref table _Measures
+
+ref expression 'Source Folder'

@@ -1,0 +1,6 @@
+payment_type,payment_label_fr,payment_label_en
+boleto,Boleto bancaire,Boleto
+credit_card,Carte de credit,Credit Card
+debit_card,Carte de debit,Debit Card
+not_defined,Non defini,Not Defined
+voucher,Bon d'achat,Voucher

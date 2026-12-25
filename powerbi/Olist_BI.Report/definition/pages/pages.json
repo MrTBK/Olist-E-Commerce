@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.1.0/schema.json",
+  "pageOrder": [
+    "pg01Executive",
+    "pg02Customers",
+    "pg03ProductsSellers",
+    "pg04Logistics",
+    "pg05Forecast"
+  ],
+  "activePageName": "pg01Executive"
+}

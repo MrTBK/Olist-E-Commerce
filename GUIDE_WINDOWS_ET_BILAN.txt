@@ -1,0 +1,194 @@
+GUIDE WINDOWS, CONFORMITE UNIVERSITAIRE ET ELEMENTS HORS CAHIER DES CHARGES
+Projet : Olist E-Commerce Business Intelligence (Power BI)
+Equipe : Aziz Tabakh, Wissal Jaaref, Ikbel Matmati (L3 BI, 2026-2027)
+Date   : Decembre 2026
+
+==============================================================================
+1. COMMENT OUVRIR ET FINALISER CE PROJET SUR WINDOWS (.pbip -> .pbix)
+==============================================================================
+
+Pourquoi Windows est necessaire :
+Microsoft Power BI Desktop n'existe pas nativement sous Linux. Tout le projet
+(donnees propres, modele TMDL, visuels PBIR, mesures DAX, scripts Power Query,
+rapport LaTeX/PDF, soutenance HTML et dashboard web) est deja pret, mais
+l'export binaire ".pbix" et les captures d'ecran GUI de Power BI Desktop se
+font sur Windows (compter 10 a 15 minutes).
+
+Etapes exactes sur Windows :
+1. Copier tout le dossier du projet sur Windows, de preference dans un chemin
+   court sans espaces ni accents (ex. C:\olist_powerbi) afin d'eviter la limite
+   Windows de 260 caracteres.
+2. Installer ou ouvrir une version recente de Microsoft Power BI Desktop
+   (2024/2025/2026) avec le format PBIP/TMDL actif :
+   Fichier -> Options et parametres -> Options -> Fonctionnalites en preview
+   -> cocher "Enregistrement au format de projet Power BI (.pbip)" et
+   "Format TMDL" si ces cases apparaissent encore.
+3. Double-cliquer sur :
+   C:\olist_powerbi\powerbi\Olist_BI.pbip
+4. Dans le ruban Accueil, cliquer sur :
+   Transformer les donnees -> Modifier les parametres
+   Mettre "Source Folder" sur :
+   C:\olist_powerbi\data\warehouse
+   (Adapter le chemin si le dossier est ailleurs.)
+5. Cliquer sur OK puis sur Actualiser dans Power BI Desktop.
+   Les 11 tables propres sont importees depuis data\warehouse\*.csv :
+   Dim_Date, Dim_Geography, Dim_Customer, Dim_Product, Dim_Seller,
+   Dim_Payment_Type, Fact_Orders, Fact_Order_Items, Fact_Payments,
+   Fact_Reviews, Fact_Forecast (+ table calculee _Measures avec 45 mesures DAX).
+6. Verifier les points suivants :
+   - Vue Donnees : types corrects (dates, nombres, textes), aucune erreur.
+   - Vue Modele : 10 relations actives 1:* en filtrage unidirectionnel (Single),
+     Dim_Date marquee comme table de dates.
+   - Les 5 pages de rapport s'affichent et les segments filtrent bien les cartes.
+   - Comparer les cartes avec nos valeurs verifiees (SQLite = CSV = DAX) :
+     * CA livre (Total Revenue) : 13 221 498,11 BRL
+     * Commandes livrees (Total Orders) : 96 478 (96 470 avec date)
+     * Panier moyen (Average Order Value) : 137,04 BRL
+     * Taux de retard (Late Delivery Rate %) : 6,77 %
+     * Score moyen avis (Avg Review Score) : 4,09 / 5
+7. Si un visuel PBIR demande un ajustement (taille/titre/couleurs sous votre
+   version exacte de Power BI Desktop), ajustez-le visuellement dans Desktop.
+8. Prendre les captures d'ecran demandees par le cahier des charges :
+   - Editeur Power Query (etapes appliquees / nettoyage)
+   - Vue Donnees
+   - Vue Modele (relations et cardinalites)
+   - Chacune des pages de tableaux de bord
+   Puis les ajouter dans docs/rapport.tex (ou docs/Rapport_Projet_Power_BI_Olist.docx)
+   si votre enseignant exige des captures natives Power BI Desktop.
+9. Enregistrer le livrable binaire exige :
+   Fichier -> Enregistrer sous -> Choisir "Fichier Power BI (.pbix)"
+   -> Enregistrer sous Olist_BI.pbix.
+10. Bonus (facultatif) : Publier sur Power BI Service :
+   - Cliquer sur Publier dans le ruban Accueil.
+   - Choisir votre espace de travail universitaire.
+   - Faire une capture d'ecran de l'espace de travail et du rapport publie.
+   - Verifier les options de partage / consultation.
+
+Notes utiles pour les autres livrables :
+- Soutenance interactive : ouvrir presentation\index.html dans Chrome ou Edge.
+  Navigation : fleches gauche/droite ou barre Espace.
+  Touche E : activer le mode edition pour ajuster le texte directement dans
+  le navigateur, puis Ctrl+S pour sauvegarder.
+- Rapport LaTeX : docs\rapport.pdf est deja compile avec Aziz Tabakh,
+  Wissal Jaaref et Ikbel Matmati. Pour ajouter des captures Desktop, modifier
+  docs\rapport.tex et recompiler avec Overleaf ou Tectonic (tectonic rapport.tex).
+- Dashboard web portfolio : ouvrir dashboard\index.html dans un navigateur.
+
+
+==============================================================================
+2. CE QUE L'UNIVERSITE DEMANDE vs CE QUI A ETE FAIT
+==============================================================================
+
+Reference : CAHIER-DES-CHARGES-DU-PROJET-POWER-BI.docx
+
+--- Livrables officiels attendus ---
+[FAIT]    1. Rapport numerique (8 sections + bonus)
+             -> docs/rapport.tex et docs/rapport.pdf (style academique modele
+                sur LPE-BI_Mini-projet Python/rapport.tex)
+             -> Version Word egalement disponible :
+                docs/Rapport_Projet_Power_BI_Olist.docx (et .pdf)
+[A FINIR] 2. Fichier Power BI binaire (.pbix)
+             -> Le projet complet source est pret : powerbi/Olist_BI.pbip
+                (TMDL + PBIR + 45 DAX + 5 pages + theme IBCS).
+                Reste 1 action Windows : ouvrir et Enregistrer sous .pbix.
+[FAIT]    3. Fichiers sources utilises + references
+             -> data/raw/*.csv (9 CSV officiels Olist, 1 550 926 lignes)
+             -> Source officielle : github.com/olist/work-at-olist-data
+             -> Reference Kaggle : kaggle.com/datasets/olistbr/brazilian-ecommerce
+[FAIT]    4. Presentation du projet
+             -> presentation/index.html (14 slides 16:9 generees avec la skill
+                frontend-slides, pretes pour soutenance a 3 membres).
+
+--- Exigences par partie du cahier des charges ---
+[FAIT]    Partie 1.1 : Domaine, contexte, problematique, objectifs, questions
+             -> Section 1 de docs/rapport.tex et slides 1-3.
+[FAIT]    Partie 1.2 : Sources, origine, liens, tables, colonnes, volumes
+             -> Section 2.1 (tableau des 9 CSV et volumetrie exacte).
+[FAIT]    Partie 1.3 : Tableau KPI (nom, definition/formule, objectif, visuel)
+             -> Section 2.2 (12 KPI principaux + formule et visualisation).
+[FAIT]    Partie 2.1-2.2 : Tables dims/faits, cles PK/FK, schema justifie
+             -> Section 3 + assets/figures/schema_constellation.png.
+[FAIT*]   Partie 3.1-3.2 : Extraction, nettoyage, transformations + captures
+             -> Section 4 + src/etl_pipeline.py + data_quality_report.json
+                + powerbi/power_query/*.pq.
+             * A completer sous Windows : captures d'ecran de l'editeur Power Query.
+[FAIT*]   Partie 4 : Chargement, types, relations, cardinalites, capture Modele
+             -> Section 5 + powerbi/Olist_BI.SemanticModel/ (TMDL valide).
+             * A completer sous Windows : capture d'ecran de la vue Modele Desktop.
+[FAIT]    Partie 5 : Mesures DAX (agregation, filtrage, calcul, temporel)
+             -> Section 6 + powerbi/dax/olist_measures.dax (45 mesures DAX, 0 warning lint_dax.py).
+[FAIT*]   Partie 6 : Tableaux de bord interactifs, slicers, interpretation
+             -> 5 pages PBIR + 6 figures haute resolution + section 7 du rapport.
+             * A completer sous Windows : verifier le rendu live dans Desktop et
+               remplacer ou completer avec des captures natives Power BI si exige.
+[A FAIRE] Partie 7 (Bonus) : Publication Power BI Service + captures
+             -> Facultatif. Guide pas-a-pas inclus dans la section 1 ci-dessus.
+[A FAIRE] Validation du domaine par l'enseignant
+             -> Confirmer que "E-Commerce (Olist)" est valide par votre professeur.
+[FAIT]    Noms reels de l'equipe
+             -> Aziz Tabakh, Wissal Jaaref et Ikbel Matmati integres partout.
+
+
+==============================================================================
+3. CE QUI N'EST PAS DEMANDE PAR L'UNIVERSITE (BONUS / PORTFOLIO / TECHNIQUE)
+==============================================================================
+
+Les elements suivants ne sont PAS exiges par CAHIER-DES-CHARGES-DU-PROJET-POWER-BI.docx.
+Ils ont ete ajoutes soit parce qu'ils viennent de exempleucanfollowifitallowyou.txt,
+soit pour renforcer le projet cote portfolio / CV / rigueur technique :
+
+1. Prevision statistique classique 6 mois (Fact_Forecast)
+   - Fichiers : src/forecasting.py, data/warehouse/Fact_Forecast.csv,
+     forecast_metrics.json, page Power BI pg05Forecast, fig07_forecast_ensemble.png.
+   - Utile comme valeur ajoutee en soutenance (backtest rolling-origin, Theta
+     10,07% MAPE vs Ensemble Top-3 13,00% MAPE).
+   - Non exige par le cahier des charges.
+
+2. Couche IA deterministe / FastMCP (ai_agent/)
+   - Fichiers : ai_agent/mcp_server.py, ai_agent/test_mcp_server.py.
+   - Reproduit l'architecture de exempleucanfollowifitallowyou.txt (outils
+     Pydantic + SQL parametre au lieu de RAG naif sur tables).
+   - Non exige par le cahier des charges. Note : le package Python `mcp` n'est
+     pas installe localement ; les tests verifient les fonctions d'outils et la
+     validation Pydantic directement sur SQLite.
+
+3. Dashboard web interactif autonome (dashboard/)
+   - Fichiers : dashboard/index.html, dashboard/data/olist_dashboard_data.json,
+     src/build_dashboard.py.
+   - Sert d'apercu interactif immediate sous Linux/navigateur et d'element
+     portfolio GitHub/CV.
+   - Ne remplace PAS le fichier Power BI .pbix exige par l'universite.
+
+4. Entrepot SQLite et validation automatisee (sql/ + src/validate_dw.py)
+   - Fichiers : data/warehouse/olist_dw.sqlite, sql/validation_queries.sql,
+     src/validate_dw.py.
+   - Sert a prouver independamment qu'il y a 0 orphelin, 0 doublon de cle et
+     0,00 BRL d'ecart entre les calculs Python, SQL et DAX.
+   - Non exige, mais tres apprecie en soutenance.
+
+5. Version Word parallele du rapport
+   - Fichiers : docs/Rapport_Projet_Power_BI_Olist.docx (et son ancien .pdf),
+     src/build_report.py.
+   - Vous avez maintenant la version LaTeX demandee (docs/rapport.tex et
+     docs/rapport.pdf) calquee sur votre exemple rapport.tex. Vous pouvez
+     garder ou supprimer la version .docx avant de rendre le dossier final.
+
+6. Fichiers de specification et notes de travail
+   - Fichiers : specs/spec.md, specs/plan.md, specs/tasks.md, aa.txt,
+     exempleucanfollowifitallowyou.txt.
+   - Utiles pour l'organisation / GitHub, inutiles dans l'archive finale
+     remise a l'enseignant.
+
+7. Skills Power BI installees sur votre machine
+   - Dossiers : ~/.local/share/skill-sources/powerbi-claude-skills et
+     power-bi-agentic-development (37 skills liees dans skill-groups).
+   - Outils locaux d'assistance IA uniquement, sans lien avec le rendu final.
+
+Conseil pour la remise a l'enseignant :
+Dans le dossier final a rendre, mettez en avant :
+- Olist_BI.pbix (exporte depuis Windows)
+- docs/rapport.pdf (LaTeX, avec vos 3 noms + captures Windows ajoutees)
+- presentation/index.html (ou export PDF pour secours)
+- data/raw/ et data/warehouse/ (CSV propres + references)
+Et gardez dashboard/, ai_agent/, specs/ et Fact_Forecast comme rubrique "Bonus /
+Aller plus loin" pour valoriser votre note et votre portfolio GitHub.

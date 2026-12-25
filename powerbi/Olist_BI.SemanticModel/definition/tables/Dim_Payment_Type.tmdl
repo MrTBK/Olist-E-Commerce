@@ -1,0 +1,33 @@
+table Dim_Payment_Type
+	lineageTag: e5ea74b9-d357-5300-9463-b0ef86879dea
+
+	column payment_type
+		dataType: string
+		isHidden
+		isKey
+		summarizeBy: none
+		sourceColumn: payment_type
+
+	column payment_label_fr
+		dataType: string
+		summarizeBy: none
+		sourceColumn: payment_label_fr
+
+	column payment_label_en
+		dataType: string
+		summarizeBy: none
+		sourceColumn: payment_label_en
+
+	partition Dim_Payment_Type = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(#"Source Folder" & "\Dim_Payment_Type.csv"), [Delimiter=",", Columns=3, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    ChangedTypes = Table.TransformColumnTypes(PromotedHeaders, {
+				        {"payment_type", type text},
+				        {"payment_label_fr", type text},
+				        {"payment_label_en", type text}
+				    }, "en-US")
+				in
+				    ChangedTypes

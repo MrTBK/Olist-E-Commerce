@@ -1,0 +1,56 @@
+table Dim_Geography
+	lineageTag: ab298fb0-bf37-5cec-8524-1af4132241ee
+
+	column zip_code_prefix
+		dataType: string
+		isKey
+		summarizeBy: none
+		sourceColumn: zip_code_prefix
+
+	column latitude
+		dataType: double
+		summarizeBy: none
+		sourceColumn: latitude
+
+	column longitude
+		dataType: double
+		summarizeBy: none
+		sourceColumn: longitude
+
+	column city
+		dataType: string
+		summarizeBy: none
+		sourceColumn: city
+
+	column state
+		dataType: string
+		summarizeBy: none
+		sourceColumn: state
+
+	column state_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: state_name
+
+	column macro_region
+		dataType: string
+		summarizeBy: none
+		sourceColumn: macro_region
+
+	partition Dim_Geography = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(#"Source Folder" & "\Dim_Geography.csv"), [Delimiter=",", Columns=7, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    ChangedTypes = Table.TransformColumnTypes(PromotedHeaders, {
+				        {"zip_code_prefix", type text},
+				        {"latitude", type number},
+				        {"longitude", type number},
+				        {"city", type text},
+				        {"state", type text},
+				        {"state_name", type text},
+				        {"macro_region", type text}
+				    }, "en-US")
+				in
+				    ChangedTypes

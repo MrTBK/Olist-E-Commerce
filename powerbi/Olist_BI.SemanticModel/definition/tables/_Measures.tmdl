@@ -1,0 +1,327 @@
+table _Measures
+	lineageTag: 45b1052d-426d-5094-ac37-2799cf8ed760
+
+	/// Chiffre d'affaires HT des commandes livrees (BRL)
+	measure 'Total Revenue' =
+			CALCULATE ( SUM ( 'Fact_Order_Items'[price] ), 'Fact_Order_Items'[order_status] = "delivered" )
+		formatString: #,##0.00
+		displayFolder: Ventes
+		lineageTag: 5811a862-7e20-5ab2-bac0-216e58c83fcc
+
+	/// Chiffre d'affaires brut tous statuts (BRL)
+	measure 'Total Revenue All Status' =
+			SUM ( 'Fact_Order_Items'[price] )
+		formatString: #,##0.00
+		displayFolder: Ventes
+		lineageTag: 9a2daad1-49f0-5788-8052-d4226bbe66a1
+
+	/// Cout total du fret sur commandes livrees (BRL)
+	measure 'Total Freight' =
+			CALCULATE ( SUM ( 'Fact_Order_Items'[freight_value] ), 'Fact_Order_Items'[order_status] = "delivered" )
+		formatString: #,##0.00
+		displayFolder: Logistique
+		lineageTag: d0b47478-8e6a-54f7-8e00-c807c6982daa
+
+	/// Valeur brute totale GMV plus fret (BRL)
+	measure 'Gross Order Value' =
+			[Total Revenue] + [Total Freight]
+		formatString: #,##0.00
+		displayFolder: Ventes
+		lineageTag: f1e880b3-7308-5865-ac04-3480cd71f99b
+
+	/// Part du fret dans la valeur brute totale
+	measure 'Freight Share %' =
+			DIVIDE ( [Total Freight], [Gross Order Value], BLANK () )
+		formatString: 0.00%
+		displayFolder: Logistique
+		lineageTag: 8051f25e-68f0-539a-9079-b33595a079d1
+
+	/// Nombre de commandes livrees distinctes
+	measure 'Total Orders' =
+			CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), 'Fact_Orders'[order_status] = "delivered" )
+		formatString: #,##0
+		displayFolder: Ventes
+		lineageTag: 4bfd7306-c783-56bd-8006-80de04315e5e
+
+	/// Commandes livrees ayant une date de livraison renseignee
+	measure 'Delivered With Date' =
+			CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), 'Fact_Orders'[is_delivered] = 1 )
+		formatString: #,##0
+		displayFolder: Logistique
+		lineageTag: 546f73db-c91a-5db1-bbfc-7ec6d8c46edc
+
+	/// Nombre total de commandes tous statuts
+	measure 'Total Orders All' =
+			DISTINCTCOUNT ( 'Fact_Orders'[order_id] )
+		formatString: #,##0
+		displayFolder: Ventes
+		lineageTag: a228e863-6d77-5658-8010-5ca9d099cadb
+
+	/// Panier moyen par commande livree (BRL)
+	measure 'Average Order Value' =
+			DIVIDE ( [Total Revenue], [Total Orders], BLANK () )
+		formatString: #,##0.00
+		displayFolder: Ventes
+		lineageTag: 34abd06e-9ffe-549a-bda6-7f110ef2fb82
+
+	/// Nombre d'articles vendus sur commandes livrees
+	measure 'Total Items Sold' =
+			CALCULATE ( COUNTROWS ( 'Fact_Order_Items' ), 'Fact_Order_Items'[order_status] = "delivered" )
+		formatString: #,##0
+		displayFolder: Produits
+		lineageTag: a7692503-8ff5-59a4-a871-99e55d511d4a
+
+	/// Nombre moyen d'articles par commande
+	measure 'Avg Items per Order' =
+			DIVIDE ( [Total Items Sold], [Total Orders], BLANK () )
+		formatString: 0.00
+		displayFolder: Produits
+		lineageTag: 7779abf2-471d-5aa4-95d2-ff7a0b81698b
+
+	/// Nombre de commandes annulees
+	measure 'Canceled Orders' =
+			CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), 'Fact_Orders'[order_status] = "canceled" )
+		formatString: #,##0
+		displayFolder: Ventes
+		lineageTag: 5c97a19d-e942-52f8-bbd4-2dc59e7a5a30
+
+	/// Taux d'annulation sur l'ensemble des commandes
+	measure 'Cancellation Rate %' =
+			DIVIDE ( [Canceled Orders], [Total Orders All], BLANK () )
+		formatString: 0.00%
+		displayFolder: Ventes
+		lineageTag: bfaed787-3eab-53e2-8abc-6e95e604f467
+
+	/// Chiffre d'affaires du mois precedent
+	measure 'Revenue PM' =
+			CALCULATE ( [Total Revenue], DATEADD ( 'Dim_Date'[date_key], -1, MONTH ) )
+		formatString: #,##0.00
+		displayFolder: Temporel
+		lineageTag: d807fc16-ce1d-522c-b166-ac0b39610771
+
+	/// Croissance mensuelle du chiffre d'affaires
+	measure 'Revenue MoM %' =
+			DIVIDE ( [Total Revenue] - [Revenue PM], [Revenue PM], BLANK () )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Temporel
+		lineageTag: 3a511d19-9ef3-58b7-8f06-9a3cd0660f26
+
+	/// Chiffre d'affaires N-1 meme periode
+	measure 'Revenue PY' =
+			CALCULATE ( [Total Revenue], SAMEPERIODLASTYEAR ( 'Dim_Date'[date_key] ) )
+		formatString: #,##0.00
+		displayFolder: Temporel
+		lineageTag: d3e76275-529d-5a19-9c8a-20e2605a4414
+
+	/// Croissance annuelle du chiffre d'affaires
+	measure 'Revenue YoY %' =
+			DIVIDE ( [Total Revenue] - [Revenue PY], [Revenue PY], BLANK () )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Temporel
+		lineageTag: 4490ca35-0c4f-5509-a07d-23c90d93e878
+
+	/// Chiffre d'affaires cumule annuel
+	measure 'Revenue YTD' =
+			TOTALYTD ( [Total Revenue], 'Dim_Date'[date_key] )
+		formatString: #,##0.00
+		displayFolder: Temporel
+		lineageTag: def1c536-fdd3-59ce-bc76-ee3cb573f919
+
+	/// Moyenne mobile 3 mois du chiffre d'affaires
+	measure 'Revenue 3M Moving Avg' =
+			AVERAGEX ( DATESINPERIOD ( 'Dim_Date'[date_key], LASTDATE ( 'Dim_Date'[date_key] ), -3, MONTH ), [Total Revenue] )
+		formatString: #,##0.00
+		displayFolder: Temporel
+		lineageTag: 3ab97204-f2f8-59e5-90a6-2c81b54134dd
+
+	/// Nombre de clients uniques ayant une commande livree
+	measure 'Unique Customers' =
+			CALCULATE ( DISTINCTCOUNT ( 'Dim_Customer'[customer_unique_id] ), CROSSFILTER ( 'Fact_Orders'[customer_id], 'Dim_Customer'[customer_id], BOTH ), 'Fact_Orders'[order_status] = "delivered" )
+		formatString: #,##0
+		displayFolder: Clients
+		lineageTag: a95a9d60-20a9-5599-a10b-c9a47a921450
+
+	/// Clients uniques ayant passe plus d'une commande livree
+	measure 'Repeat Customers' =
+			SUMX ( VALUES ( 'Dim_Customer'[customer_unique_id] ), VAR _ordCnt = CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), CROSSFILTER ( 'Fact_Orders'[customer_id], 'Dim_Customer'[customer_id], BOTH ), 'Fact_Orders'[order_status] = "delivered" ) RETURN IF ( _ordCnt > 1, 1, 0 ) )
+		formatString: #,##0
+		displayFolder: Clients
+		lineageTag: 8bda5469-ebb7-5b4d-96da-d21cddf16a0c
+
+	/// Part des clients uniques recurrents
+	measure 'Repeat Customer Rate %' =
+			DIVIDE ( [Repeat Customers], [Unique Customers], BLANK () )
+		formatString: 0.00%
+		displayFolder: Clients
+		lineageTag: 37ecf7d4-5c17-5fd7-a2d6-62cbbfec90d9
+
+	/// Chiffre d'affaires moyen par client unique
+	measure 'Revenue per Customer' =
+			DIVIDE ( [Total Revenue], [Unique Customers], BLANK () )
+		formatString: #,##0.00
+		displayFolder: Clients
+		lineageTag: fb2107ab-31b9-574c-bc0e-981e2b1391fe
+
+	/// Delai reel moyen de livraison (jours)
+	measure 'Avg Delivery Days' =
+			CALCULATE ( AVERAGE ( 'Fact_Orders'[delivery_days] ), 'Fact_Orders'[is_delivered] = 1 )
+		formatString: 0.00
+		displayFolder: Logistique
+		lineageTag: d70b0160-4c2d-5b84-a0ce-638cd49a9a4b
+
+	/// Delai estime moyen annonce au client (jours)
+	measure 'Avg Estimated Days' =
+			CALCULATE ( AVERAGE ( 'Fact_Orders'[estimated_days] ), 'Fact_Orders'[is_delivered] = 1 )
+		formatString: 0.00
+		displayFolder: Logistique
+		lineageTag: 626a8790-f284-59cb-897d-d73fbfddcae9
+
+	/// Marge moyenne entre delai estime et delai reel
+	measure 'Delivery Margin Days' =
+			[Avg Estimated Days] - [Avg Delivery Days]
+		formatString: +0.0;-0.0;0.0
+		displayFolder: Logistique
+		lineageTag: 1e096561-488b-5b33-a14c-5975827316d6
+
+	/// Commandes livrees apres la date estimee
+	measure 'Late Orders' =
+			CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), 'Fact_Orders'[is_delivered] = 1, 'Fact_Orders'[is_late] = 1 )
+		formatString: #,##0
+		displayFolder: Logistique
+		lineageTag: a244b326-237e-50da-b283-0b0ccbebed32
+
+	/// Taux de commandes livrees en retard
+	measure 'Late Delivery Rate %' =
+			DIVIDE ( [Late Orders], [Delivered With Date], BLANK () )
+		formatString: 0.00%
+		displayFolder: Logistique
+		lineageTag: 6bfe3664-dc50-5fb5-b981-c8690188631f
+
+	/// Taux de livraisons respectant la date estimee
+	measure 'On-Time Delivery Rate %' =
+			1 - [Late Delivery Rate %]
+		formatString: 0.00%
+		displayFolder: Logistique
+		lineageTag: 3f11a28e-7e5d-52b9-a106-d47ed5952088
+
+	/// Retard moyen des commandes en retard (jours)
+	measure 'Avg Delay When Late' =
+			CALCULATE ( AVERAGE ( 'Fact_Orders'[delay_days] ), 'Fact_Orders'[is_delivered] = 1, 'Fact_Orders'[delay_days] > 0 )
+		formatString: 0.0
+		displayFolder: Logistique
+		lineageTag: 6042ede4-6a95-5b09-9877-d751f199beb8
+
+	/// Delai moyen de remise au transporteur (jours)
+	measure 'Avg Carrier Handoff Days' =
+			CALCULATE ( AVERAGE ( 'Fact_Orders'[carrier_handoff_days] ), 'Fact_Orders'[is_delivered] = 1 )
+		formatString: 0.00
+		displayFolder: Logistique
+		lineageTag: 31cf8017-56db-5695-9fa3-4d0957e9a731
+
+	/// Score moyen des avis clients (1 a 5)
+	measure 'Avg Review Score' =
+			AVERAGE ( 'Fact_Reviews'[review_score] )
+		formatString: 0.00
+		displayFolder: Satisfaction
+		lineageTag: 050dccc8-974e-5cf8-a34e-2774fa74902a
+
+	/// Nombre d'avis clients dedoublonnes
+	measure 'Review Count' =
+			COUNTROWS ( 'Fact_Reviews' )
+		formatString: #,##0
+		displayFolder: Satisfaction
+		lineageTag: 41861585-f4ce-5950-864a-ef5d1aba4eb0
+
+	/// Part des avis 4 et 5 etoiles
+	measure 'Positive Reviews %' =
+			DIVIDE ( CALCULATE ( COUNTROWS ( 'Fact_Reviews' ), 'Fact_Reviews'[review_score] >= 4 ), [Review Count], BLANK () )
+		formatString: 0.0%
+		displayFolder: Satisfaction
+		lineageTag: 01579b87-7f01-5893-9390-45235aa8bdf3
+
+	/// Part des avis 1 et 2 etoiles
+	measure 'Detractor Reviews %' =
+			DIVIDE ( CALCULATE ( COUNTROWS ( 'Fact_Reviews' ), 'Fact_Reviews'[review_score] <= 2 ), [Review Count], BLANK () )
+		formatString: 0.0%
+		displayFolder: Satisfaction
+		lineageTag: 7ede6e50-6ca0-5dab-a0e9-b888cade84da
+
+	/// Nombre de vendeurs actifs distincts
+	measure 'Active Sellers' =
+			DISTINCTCOUNT ( 'Fact_Order_Items'[seller_id] )
+		formatString: #,##0
+		displayFolder: Produits
+		lineageTag: e3ecdd75-0310-56f1-b8a9-7eaffc7df48e
+
+	/// Nombre de produits vendus distincts
+	measure 'Active Products' =
+			DISTINCTCOUNT ( 'Fact_Order_Items'[product_id] )
+		formatString: #,##0
+		displayFolder: Produits
+		lineageTag: 535a4bf0-2920-5708-9563-080b824f560b
+
+	/// Montant total des paiements enregistres (BRL)
+	measure 'Total Payments Value' =
+			SUM ( 'Fact_Payments'[payment_value] )
+		formatString: #,##0.00
+		displayFolder: Paiements
+		lineageTag: c992583b-f552-53b2-b112-0bd658721275
+
+	/// Nombre moyen de mensualites de paiement
+	measure 'Avg Installments' =
+			AVERAGE ( 'Fact_Payments'[payment_installments] )
+		formatString: 0.00
+		displayFolder: Paiements
+		lineageTag: b45d0f31-1d5c-57cc-be25-aa9687988b77
+
+	/// Prevision mensuelle ensemble Top-3 inverse-MAPE (BRL)
+	measure 'Forecast Revenue' =
+			CALCULATE ( SUM ( 'Fact_Forecast'[value] ), 'Fact_Forecast'[model_name] = "Ensemble_Top3_InvMAPE" )
+		formatString: #,##0.00
+		displayFolder: Previsions
+		lineageTag: b1cd4a7a-6f8a-5a51-9323-536da04757fc
+
+	/// Borne basse intervalle de prevision 80% (BRL)
+	measure 'Forecast Lower 80%' =
+			CALCULATE ( SUM ( 'Fact_Forecast'[lower_80] ), 'Fact_Forecast'[model_name] = "Ensemble_Top3_InvMAPE" )
+		formatString: #,##0.00
+		displayFolder: Previsions
+		lineageTag: 9cfe13c9-fca9-5589-9eed-3eb13c046bf1
+
+	/// Borne haute intervalle de prevision 80% (BRL)
+	measure 'Forecast Upper 80%' =
+			CALCULATE ( SUM ( 'Fact_Forecast'[upper_80] ), 'Fact_Forecast'[model_name] = "Ensemble_Top3_InvMAPE" )
+		formatString: #,##0.00
+		displayFolder: Previsions
+		lineageTag: 3a2fdf2a-84e9-57ed-8643-fcc59624756b
+
+	/// Couleur IBCS selon croissance mensuelle
+	measure 'MoM Status Color' =
+			IF ( [Revenue MoM %] >= 0, "#44C088", "#ED7373" )
+		formatString: 
+		displayFolder: Couleurs
+		lineageTag: 358cc515-d53d-559d-8fef-c337316e7c83
+
+	/// Couleur IBCS selon taux de retard SLA
+	measure 'Late Rate Color' =
+			IF ( [Late Delivery Rate %] <= 0.05, "#44C088", IF ( [Late Delivery Rate %] <= 0.08, "#E09F3E", "#ED7373" ) )
+		formatString: 
+		displayFolder: Couleurs
+		lineageTag: 9bb3c57a-9747-5254-a56f-e0346a9dc306
+
+	/// Couleur IBCS selon note moyenne avis
+	measure 'Review Score Color' =
+			IF ( [Avg Review Score] >= 4.0, "#44C088", IF ( [Avg Review Score] >= 3.0, "#E09F3E", "#ED7373" ) )
+		formatString: 
+		displayFolder: Couleurs
+		lineageTag: 0eb89b79-1244-5ae5-8b79-e9f82a7b74cb
+
+	column _Placeholder
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: _Placeholder
+
+	partition _Measures = calculated
+		mode: import
+		source = ROW ( "_Placeholder", 1 )

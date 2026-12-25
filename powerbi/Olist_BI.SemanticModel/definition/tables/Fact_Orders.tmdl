@@ -1,0 +1,131 @@
+table Fact_Orders
+	lineageTag: 496c60f6-0a58-5aae-95f8-d08a2ad1a164
+
+	column order_id
+		dataType: string
+		isKey
+		summarizeBy: none
+		sourceColumn: order_id
+
+	column customer_id
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column order_status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: order_status
+
+	column purchase_date
+		dataType: dateTime
+		isHidden
+		summarizeBy: none
+		sourceColumn: purchase_date
+
+	column purchase_timestamp
+		dataType: dateTime
+		isHidden
+		summarizeBy: none
+		sourceColumn: purchase_timestamp
+
+	column approved_date
+		dataType: dateTime
+		isHidden
+		summarizeBy: none
+		sourceColumn: approved_date
+
+	column carrier_date
+		dataType: dateTime
+		isHidden
+		summarizeBy: none
+		sourceColumn: carrier_date
+
+	column delivered_date
+		dataType: dateTime
+		isHidden
+		summarizeBy: none
+		sourceColumn: delivered_date
+
+	column estimated_date
+		dataType: dateTime
+		isHidden
+		summarizeBy: none
+		sourceColumn: estimated_date
+
+	column order_year_month
+		dataType: string
+		summarizeBy: none
+		sourceColumn: order_year_month
+
+	column approval_hours
+		dataType: double
+		summarizeBy: none
+		sourceColumn: approval_hours
+
+	column carrier_handoff_days
+		dataType: double
+		summarizeBy: none
+		sourceColumn: carrier_handoff_days
+
+	column delivery_days
+		dataType: double
+		summarizeBy: none
+		sourceColumn: delivery_days
+
+	column estimated_days
+		dataType: double
+		summarizeBy: none
+		sourceColumn: estimated_days
+
+	column delay_days
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: delay_days
+
+	column is_delivered
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: is_delivered
+
+	column is_late
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: is_late
+
+	column delay_bucket
+		dataType: string
+		summarizeBy: none
+		sourceColumn: delay_bucket
+
+	partition Fact_Orders = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(#"Source Folder" & "\Fact_Orders.csv"), [Delimiter=",", Columns=18, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    ChangedTypes = Table.TransformColumnTypes(PromotedHeaders, {
+				        {"order_id", type text},
+				        {"customer_id", type text},
+				        {"order_status", type text},
+				        {"purchase_date", type date},
+				        {"purchase_timestamp", type datetime},
+				        {"approved_date", type date},
+				        {"carrier_date", type date},
+				        {"delivered_date", type date},
+				        {"estimated_date", type date},
+				        {"order_year_month", type text},
+				        {"approval_hours", type number},
+				        {"carrier_handoff_days", type number},
+				        {"delivery_days", type number},
+				        {"estimated_days", type number},
+				        {"delay_days", Int64.Type},
+				        {"is_delivered", Int64.Type},
+				        {"is_late", Int64.Type},
+				        {"delay_bucket", type text}
+				    }, "en-US")
+				in
+				    ChangedTypes

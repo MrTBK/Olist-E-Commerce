@@ -1,0 +1,15 @@
+# Large generated / raw files exceeding GitHub limits
+data/warehouse/olist_dw.sqlite
+data/raw/olist_geolocation_dataset.csv
+
+# Power BI per-user local state
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
+
+# Python & OS artifacts
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+Thumbs.db
+.frontend-slides/

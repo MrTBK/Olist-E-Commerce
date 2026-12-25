@@ -1,0 +1,2 @@
+expression 'Source Folder' = "C:\\olist_powerbi\\data\\warehouse" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 17900cf9-0a14-5b39-bb37-75a82a278a11
