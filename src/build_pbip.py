@@ -667,12 +667,13 @@ def vis_container(
         "drillFilterOtherVisuals": True,
     }
     if title:
+        escaped_title = title.replace("'", "''")
         visual_obj["visualContainerObjects"] = {
             "title": [
                 {
                     "properties": {
                         "show": {"expr": {"Literal": {"Value": "true"}}},
-                        "text": {"expr": {"Literal": {"Value": f"'{title}'"}}},
+                        "text": {"expr": {"Literal": {"Value": f"'{escaped_title}'"}}},
                     }
                 }
             ]

@@ -33,8 +33,19 @@ def fr_num(val: float | int, dec: int = 0) -> str:
 def build_tex() -> str:
     s = load_data()
 
+    raw_cols = {
+        "olist_orders_dataset.csv": "order\\_id, customer\\_id, order\\_status, dates d'achat/livraison",
+        "olist_order_items_dataset.csv": "order\\_id, order\\_item\\_id, product\\_id, seller\\_id, price, freight\\_value",
+        "olist_customers_dataset.csv": "customer\\_id, customer\\_unique\\_id, zip, city, state",
+        "olist_products_dataset.csv": "product\\_id, category\\_name, photos, weight, dimensions",
+        "olist_sellers_dataset.csv": "seller\\_id, zip, city, state",
+        "olist_order_payments_dataset.csv": "order\\_id, sequential, payment\\_type, installments, value",
+        "olist_order_reviews_dataset.csv": "review\\_id, order\\_id, review\\_score, title, message, dates",
+        "olist_geolocation_dataset.csv": "zip, lat, lng, city, state (exclu de l'import)",
+        "product_category_name_translation.csv": "category\\_name (PT), category\\_name\\_english (EN)",
+    }
     src_rows_tex = "\n".join(
-        f"\\texttt{{{tex_esc(r['file'])}}} & {fr_num(r['rows'])} & {r['cols']} \\\\"
+        f"\\texttt{{{tex_esc(r['file'])}}} & {fr_num(r['rows'])} & {r['cols']} & {raw_cols[r['file']]} \\\\"
         for r in s["source_stats"]
     )
 
@@ -168,16 +179,16 @@ Les donnees proviennent des 9 fichiers CSV officiels publies par Olist (total : 
 \begin{table}[H]
 \centering
 \small
-\begin{tabular}{lrr}
+\begin{tabular}{p{4.6cm}rrp{5.5cm}}
 \toprule
-\textbf{Fichier CSV (\texttt{data/raw/})} & \textbf{Lignes} & \textbf{Colonnes} \\
+\textbf{Fichier CSV (\texttt{data/raw/})} & \textbf{Lignes} & \textbf{Col.} & \textbf{Principales colonnes} \\
 \midrule
 """ + src_rows_tex + r"""
 \midrule
-\textbf{Total brut} & \textbf{""" + fr_num(s["total_raw_rows"]) + r"""} & --- \\
+\textbf{Total brut} & \textbf{""" + fr_num(s["total_raw_rows"]) + r"""} & --- & --- \\
 \bottomrule
 \end{tabular}
-\caption{Volumetrie des 9 fichiers sources Olist.}
+\caption{Volumetrie et principales colonnes des 9 fichiers sources Olist.}
 \end{table}
 
 \textbf{Choix sur les fichiers :}
@@ -238,10 +249,10 @@ Le modele comprend \textbf{5 tables de dimensions} et \textbf{4 tables de faits}
 \texttt{Dim\_Product} & Dimension & \texttt{product\_id} & Produits, categories PT/EN, poids, volume cm$^3$. \\
 \texttt{Dim\_Seller} & Dimension & \texttt{seller\_id} & Vendeurs, code postal 5 car., ville, Etat, region. \\
 \texttt{Dim\_Payment\_Type} & Dimension & \texttt{payment\_type} & Modes de paiement et libelles francais. \\
-\texttt{Fact\_Orders} & Fait & \texttt{order\_id} & Statut, dates, delais, retard, tranche de retard. \\
-\texttt{Fact\_Order\_Items} & Fait & \texttt{order\_id + item\_id} & Articles, prix (\texttt{price}), fret (\texttt{freight\_value}). \\
-\texttt{Fact\_Payments} & Fait & \texttt{order\_id + sequential} & Paiements, mensualites, montant (\texttt{payment\_value}). \\
-\texttt{Fact\_Reviews} & Fait & \texttt{review\_id + order\_id} & Avis clients, note 1--5, presence commentaire. \\
+\texttt{Fact\_Orders} & Fait & \texttt{order\_id} & FK : \texttt{customer\_id}, \texttt{purchase\_date}. Statut, dates, delais, retard. \\
+\texttt{Fact\_Order\_Items} & Fait & \texttt{order\_id + item\_id} & FK : \texttt{order\_id}, \texttt{product\_id}, \texttt{seller\_id}. Mesures : \texttt{price}, \texttt{freight\_value}. \\
+\texttt{Fact\_Payments} & Fait & \texttt{order\_id + sequential} & FK : \texttt{order\_id}, \texttt{payment\_type}. Mesures : \texttt{installments}, \texttt{payment\_value}. \\
+\texttt{Fact\_Reviews} & Fait & \texttt{review\_id + order\_id} & FK : \texttt{order\_id}. Mesure : \texttt{review\_score} (1--5), \texttt{has\_comment}. \\
 \bottomrule
 \end{tabular}
 \caption{Tables de dimensions et de faits du modele.}
@@ -362,6 +373,8 @@ Le rapport \texttt{powerbi/Olist\_BI.pbip} contient 4 pages interactives avec de
     \item \textbf{Produits et Vendeurs :} 4 cartes KPI (articles, vendeurs actifs, CA, fret), top categories, CA par Etat vendeur et tableau des vendeurs.
     \item \textbf{Logistique et Avis :} 4 cartes KPI (delai moyen, taux de retard, fret, note moyenne), note selon la tranche de retard, taux de retard par Etat, delai moyen par Etat et tableau logistique.
 \end{enumerate}
+
+\textbf{Justification des types de graphiques :} les \emph{cartes} affichent les KPI globaux en un coup d'oeil ; la \emph{courbe} suit l'evolution mensuelle du chiffre d'affaires ; l'\emph{anneau} montre la part de chaque mode de paiement et de chaque macro-region ; les \emph{barres et colonnes} comparent les Etats, les categories et les tranches de retard ordonnees ; les \emph{tableaux} permettent la consultation detaillee par ville, vendeur ou Etat.
 
 \capturebox{Captures des 4 pages finales du rapport dans Power BI Desktop.}
 

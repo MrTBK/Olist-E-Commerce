@@ -101,24 +101,24 @@ Les donnees proviennent des 9 fichiers CSV officiels publies par Olist (total : 
 \begin{table}[H]
 \centering
 \small
-\begin{tabular}{lrr}
+\begin{tabular}{p{4.6cm}rrp{5.5cm}}
 \toprule
-\textbf{Fichier CSV (\texttt{data/raw/})} & \textbf{Lignes} & \textbf{Colonnes} \\
+\textbf{Fichier CSV (\texttt{data/raw/})} & \textbf{Lignes} & \textbf{Col.} & \textbf{Principales colonnes} \\
 \midrule
-\texttt{olist\_orders\_dataset.csv} & 99\,441 & 8 \\
-\texttt{olist\_order\_items\_dataset.csv} & 112\,650 & 7 \\
-\texttt{olist\_customers\_dataset.csv} & 99\,441 & 5 \\
-\texttt{olist\_products\_dataset.csv} & 32\,951 & 9 \\
-\texttt{olist\_sellers\_dataset.csv} & 3\,095 & 4 \\
-\texttt{olist\_order\_payments\_dataset.csv} & 103\,886 & 5 \\
-\texttt{olist\_order\_reviews\_dataset.csv} & 99\,224 & 7 \\
-\texttt{olist\_geolocation\_dataset.csv} & 1\,000\,163 & 5 \\
-\texttt{product\_category\_name\_translation.csv} & 71 & 2 \\
+\texttt{olist\_orders\_dataset.csv} & 99\,441 & 8 & order\_id, customer\_id, order\_status, dates d'achat/livraison \\
+\texttt{olist\_order\_items\_dataset.csv} & 112\,650 & 7 & order\_id, order\_item\_id, product\_id, seller\_id, price, freight\_value \\
+\texttt{olist\_customers\_dataset.csv} & 99\,441 & 5 & customer\_id, customer\_unique\_id, zip, city, state \\
+\texttt{olist\_products\_dataset.csv} & 32\,951 & 9 & product\_id, category\_name, photos, weight, dimensions \\
+\texttt{olist\_sellers\_dataset.csv} & 3\,095 & 4 & seller\_id, zip, city, state \\
+\texttt{olist\_order\_payments\_dataset.csv} & 103\,886 & 5 & order\_id, sequential, payment\_type, installments, value \\
+\texttt{olist\_order\_reviews\_dataset.csv} & 99\,224 & 7 & review\_id, order\_id, review\_score, title, message, dates \\
+\texttt{olist\_geolocation\_dataset.csv} & 1\,000\,163 & 5 & zip, lat, lng, city, state (exclu de l'import) \\
+\texttt{product\_category\_name\_translation.csv} & 71 & 2 & category\_name (PT), category\_name\_english (EN) \\
 \midrule
-\textbf{Total brut} & \textbf{1\,550\,922} & --- \\
+\textbf{Total brut} & \textbf{1\,550\,922} & --- & --- \\
 \bottomrule
 \end{tabular}
-\caption{Volumetrie des 9 fichiers sources Olist.}
+\caption{Volumetrie et principales colonnes des 9 fichiers sources Olist.}
 \end{table}
 
 \textbf{Choix sur les fichiers :}
@@ -179,10 +179,10 @@ Le modele comprend \textbf{5 tables de dimensions} et \textbf{4 tables de faits}
 \texttt{Dim\_Product} & Dimension & \texttt{product\_id} & Produits, categories PT/EN, poids, volume cm$^3$. \\
 \texttt{Dim\_Seller} & Dimension & \texttt{seller\_id} & Vendeurs, code postal 5 car., ville, Etat, region. \\
 \texttt{Dim\_Payment\_Type} & Dimension & \texttt{payment\_type} & Modes de paiement et libelles francais. \\
-\texttt{Fact\_Orders} & Fait & \texttt{order\_id} & Statut, dates, delais, retard, tranche de retard. \\
-\texttt{Fact\_Order\_Items} & Fait & \texttt{order\_id + item\_id} & Articles, prix (\texttt{price}), fret (\texttt{freight\_value}). \\
-\texttt{Fact\_Payments} & Fait & \texttt{order\_id + sequential} & Paiements, mensualites, montant (\texttt{payment\_value}). \\
-\texttt{Fact\_Reviews} & Fait & \texttt{review\_id + order\_id} & Avis clients, note 1--5, presence commentaire. \\
+\texttt{Fact\_Orders} & Fait & \texttt{order\_id} & FK : \texttt{customer\_id}, \texttt{purchase\_date}. Statut, dates, delais, retard. \\
+\texttt{Fact\_Order\_Items} & Fait & \texttt{order\_id + item\_id} & FK : \texttt{order\_id}, \texttt{product\_id}, \texttt{seller\_id}. Mesures : \texttt{price}, \texttt{freight\_value}. \\
+\texttt{Fact\_Payments} & Fait & \texttt{order\_id + sequential} & FK : \texttt{order\_id}, \texttt{payment\_type}. Mesures : \texttt{installments}, \texttt{payment\_value}. \\
+\texttt{Fact\_Reviews} & Fait & \texttt{review\_id + order\_id} & FK : \texttt{order\_id}. Mesure : \texttt{review\_score} (1--5), \texttt{has\_comment}. \\
 \bottomrule
 \end{tabular}
 \caption{Tables de dimensions et de faits du modele.}
@@ -303,6 +303,8 @@ Le rapport \texttt{powerbi/Olist\_BI.pbip} contient 4 pages interactives avec de
     \item \textbf{Produits et Vendeurs :} 4 cartes KPI (articles, vendeurs actifs, CA, fret), top categories, CA par Etat vendeur et tableau des vendeurs.
     \item \textbf{Logistique et Avis :} 4 cartes KPI (delai moyen, taux de retard, fret, note moyenne), note selon la tranche de retard, taux de retard par Etat, delai moyen par Etat et tableau logistique.
 \end{enumerate}
+
+\textbf{Justification des types de graphiques :} les \emph{cartes} affichent les KPI globaux en un coup d'oeil ; la \emph{courbe} suit l'evolution mensuelle du chiffre d'affaires ; l'\emph{anneau} montre la part de chaque mode de paiement et de chaque macro-region ; les \emph{barres et colonnes} comparent les Etats, les categories et les tranches de retard ordonnees ; les \emph{tableaux} permettent la consultation detaillee par ville, vendeur ou Etat.
 
 \capturebox{Captures des 4 pages finales du rapport dans Power BI Desktop.}
 

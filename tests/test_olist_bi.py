@@ -92,6 +92,16 @@ class TestOlistSimpleProject(unittest.TestCase):
 
         for vpath in (PBI_DIR / "Olist_BI.Report").rglob("visual.json"):
             vis = json.loads(vpath.read_text(encoding="utf-8"))
+            title_props = (
+                vis["visual"]
+                .get("visualContainerObjects", {})
+                .get("title", [{}])[0]
+                .get("properties", {})
+            )
+            title_val = title_props.get("text", {}).get("expr", {}).get("Literal", {}).get("Value")
+            if title_val is not None:
+                self.assertTrue(title_val.startswith("'") and title_val.endswith("'"), f"{vpath}: {title_val}")
+                self.assertNotIn("'", title_val[1:-1].replace("''", ""), f"{vpath}: unescaped quote in {title_val}")
             for bucket in vis["visual"]["query"]["queryState"].values():
                 for proj in bucket["projections"]:
                     qref = proj["queryRef"]
