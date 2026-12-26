@@ -1,227 +1,79 @@
-/* Olist E-Commerce BI — DAX measures (47 measures, lint-clean)
-   Rules: single-quote tables on columns, never qualify measures, use DIVIDE(..., BLANK()).
-   Source of truth synced with powerbi/Olist_BI.SemanticModel/definition/tables/_Measures.tmdl. */
+/* Olist E-Commerce BI — Catalogue DAX (18 mesures) */
+/* Synchronise avec powerbi/Olist_BI.SemanticModel/definition/tables/_Measures.tmdl */
 
-// --- 1. Ventes ---
+// --- Ventes ---
+// Chiffre d'affaires des commandes livrees hors fret (BRL)
 Total Revenue =
-CALCULATE (
-    SUM ( 'Fact_Order_Items'[price] ),
-    'Fact_Order_Items'[order_status] = "delivered"
-)
+CALCULATE ( SUM ( 'Fact_Order_Items'[price] ), 'Fact_Orders'[order_status] = "delivered" )
 
-Total Revenue All Status =
-SUM ( 'Fact_Order_Items'[price] )
-
-Total Freight =
-CALCULATE (
-    SUM ( 'Fact_Order_Items'[freight_value] ),
-    'Fact_Order_Items'[order_status] = "delivered"
-)
-
-Gross Order Value =
-[Total Revenue] + [Total Freight]
-
-Freight Share % =
-DIVIDE ( [Total Freight], [Gross Order Value], BLANK () )
-
+// Nombre de commandes livrees distinctes
 Total Orders =
-CALCULATE (
-    DISTINCTCOUNT ( 'Fact_Orders'[order_id] ),
-    'Fact_Orders'[order_status] = "delivered"
-)
+CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), 'Fact_Orders'[order_status] = "delivered" )
 
-Delivered With Date =
-CALCULATE (
-    DISTINCTCOUNT ( 'Fact_Orders'[order_id] ),
-    'Fact_Orders'[is_delivered] = 1
-)
-
-Total Orders All =
-DISTINCTCOUNT ( 'Fact_Orders'[order_id] )
-
+// Panier moyen par commande livree (BRL)
 Average Order Value =
 DIVIDE ( [Total Revenue], [Total Orders], BLANK () )
 
-Total Items Sold =
-CALCULATE (
-    COUNTROWS ( 'Fact_Order_Items' ),
-    'Fact_Order_Items'[order_status] = "delivered"
-)
+// Valeur brute commandes livrees (CA plus fret, BRL)
+Gross Order Value =
+[Total Revenue] + [Total Freight]
 
-Avg Items per Order =
-DIVIDE ( [Total Items Sold], [Total Orders], BLANK () )
-
-Canceled Orders =
-CALCULATE (
-    DISTINCTCOUNT ( 'Fact_Orders'[order_id] ),
-    'Fact_Orders'[order_status] = "canceled"
-)
-
+// Part des commandes annulees sur le total
 Cancellation Rate % =
-DIVIDE ( [Canceled Orders], [Total Orders All], BLANK () )
+DIVIDE ( CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), 'Fact_Orders'[order_status] = "canceled" ), DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), BLANK () )
 
-// --- 2. Temporel ---
+// --- Temporel ---
+// Chiffre d'affaires du mois precedent (BRL)
 Revenue PM =
 CALCULATE ( [Total Revenue], DATEADD ( 'Dim_Date'[date_key], -1, MONTH ) )
 
+// Evolution mensuelle du chiffre d'affaires
 Revenue MoM % =
 DIVIDE ( [Total Revenue] - [Revenue PM], [Revenue PM], BLANK () )
 
-Revenue PY =
-CALCULATE ( [Total Revenue], SAMEPERIODLASTYEAR ( 'Dim_Date'[date_key] ) )
-
+// Evolution annuelle du chiffre d'affaires (N vs N-1)
 Revenue YoY % =
-DIVIDE ( [Total Revenue] - [Revenue PY], [Revenue PY], BLANK () )
+VAR _py = CALCULATE ( [Total Revenue], SAMEPERIODLASTYEAR ( 'Dim_Date'[date_key] ) ) RETURN DIVIDE ( [Total Revenue] - _py, _py, BLANK () )
 
-Revenue YTD =
-TOTALYTD ( [Total Revenue], 'Dim_Date'[date_key] )
-
-Revenue 3M Moving Avg =
-AVERAGEX (
-    DATESINPERIOD ( 'Dim_Date'[date_key], LASTDATE ( 'Dim_Date'[date_key] ), -3, MONTH ),
-    [Total Revenue]
-)
-
-// --- 3. Clients & RFM ---
+// --- Clients ---
+// Clients uniques ayant une commande livree
 Unique Customers =
-CALCULATE (
-    DISTINCTCOUNT ( 'Dim_Customer'[customer_unique_id] ),
-    CROSSFILTER ( 'Fact_Orders'[customer_id], 'Dim_Customer'[customer_id], BOTH ),
-    'Fact_Orders'[order_status] = "delivered"
-)
+CALCULATE ( DISTINCTCOUNT ( 'Dim_Customer'[customer_unique_id] ), CROSSFILTER ( 'Fact_Orders'[customer_id], 'Dim_Customer'[customer_id], BOTH ), 'Fact_Orders'[order_status] = "delivered" )
 
-Repeat Customers =
-SUMX (
-    VALUES ( 'Dim_Customer'[customer_unique_id] ),
-    VAR _ordCnt =
-        CALCULATE (
-            DISTINCTCOUNT ( 'Fact_Orders'[order_id] ),
-            CROSSFILTER ( 'Fact_Orders'[customer_id], 'Dim_Customer'[customer_id], BOTH ),
-            'Fact_Orders'[order_status] = "delivered"
-        )
-    RETURN
-        IF ( _ordCnt > 1, 1, 0 )
-)
-
+// Part des clients uniques ayant passe plus d'une commande livree
 Repeat Customer Rate % =
-DIVIDE ( [Repeat Customers], [Unique Customers], BLANK () )
+VAR _repeat = SUMX ( VALUES ( 'Dim_Customer'[customer_unique_id] ), VAR _cnt = CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), CROSSFILTER ( 'Fact_Orders'[customer_id], 'Dim_Customer'[customer_id], BOTH ), 'Fact_Orders'[order_status] = "delivered" ) RETURN IF ( _cnt > 1, 1, 0 ) ) RETURN DIVIDE ( _repeat, [Unique Customers], BLANK () )
 
+// Chiffre d'affaires moyen par client unique (BRL)
 Revenue per Customer =
 DIVIDE ( [Total Revenue], [Unique Customers], BLANK () )
 
-// --- 4. Logistique ---
-Avg Delivery Days =
-CALCULATE (
-    AVERAGE ( 'Fact_Orders'[delivery_days] ),
-    'Fact_Orders'[is_delivered] = 1
-)
+// --- Produits et Paiements ---
+// Nombre d'articles vendus sur commandes livrees
+Total Items Sold =
+CALCULATE ( COUNTROWS ( 'Fact_Order_Items' ), 'Fact_Orders'[order_status] = "delivered" )
 
-Avg Estimated Days =
-CALCULATE (
-    AVERAGE ( 'Fact_Orders'[estimated_days] ),
-    'Fact_Orders'[is_delivered] = 1
-)
-
-Delivery Margin Days =
-[Avg Estimated Days] - [Avg Delivery Days]
-
-Late Orders =
-CALCULATE (
-    DISTINCTCOUNT ( 'Fact_Orders'[order_id] ),
-    'Fact_Orders'[is_delivered] = 1,
-    'Fact_Orders'[is_late] = 1
-)
-
-Late Delivery Rate % =
-DIVIDE ( [Late Orders], [Delivered With Date], BLANK () )
-
-On-Time Delivery Rate % =
-1 - [Late Delivery Rate %]
-
-Avg Delay When Late =
-CALCULATE (
-    AVERAGE ( 'Fact_Orders'[delay_days] ),
-    'Fact_Orders'[is_delivered] = 1,
-    'Fact_Orders'[delay_days] > 0
-)
-
-Avg Carrier Handoff Days =
-CALCULATE (
-    AVERAGE ( 'Fact_Orders'[carrier_handoff_days] ),
-    'Fact_Orders'[is_delivered] = 1
-)
-
-// --- 5. Satisfaction ---
-Avg Review Score =
-AVERAGE ( 'Fact_Reviews'[review_score] )
-
-Avg Review Score Delivered =
-CALCULATE (
-    AVERAGE ( 'Fact_Reviews'[review_score] ),
-    'Fact_Reviews'[order_status] = "delivered"
-)
-
-Review Count =
-COUNTROWS ( 'Fact_Reviews' )
-
-Positive Reviews % =
-DIVIDE (
-    CALCULATE ( COUNTROWS ( 'Fact_Reviews' ), 'Fact_Reviews'[review_score] >= 4 ),
-    [Review Count],
-    BLANK ()
-)
-
-Detractor Reviews % =
-DIVIDE (
-    CALCULATE ( COUNTROWS ( 'Fact_Reviews' ), 'Fact_Reviews'[review_score] <= 2 ),
-    [Review Count],
-    BLANK ()
-)
-
-// --- 6. Produits & Paiements ---
+// Nombre de vendeurs actifs distincts sur commandes livrees
 Active Sellers =
-DISTINCTCOUNT ( 'Fact_Order_Items'[seller_id] )
+CALCULATE ( DISTINCTCOUNT ( 'Fact_Order_Items'[seller_id] ), 'Fact_Orders'[order_status] = "delivered" )
 
-Active Sellers Delivered =
-CALCULATE (
-    DISTINCTCOUNT ( 'Fact_Order_Items'[seller_id] ),
-    'Fact_Order_Items'[order_status] = "delivered"
-)
-
-Active Products =
-DISTINCTCOUNT ( 'Fact_Order_Items'[product_id] )
-
+// Montant total des paiements enregistres (BRL)
 Total Payments Value =
 SUM ( 'Fact_Payments'[payment_value] )
 
-Avg Installments =
-AVERAGE ( 'Fact_Payments'[payment_installments] )
+// --- Logistique et Avis ---
+// Cout total du fret sur commandes livrees (BRL)
+Total Freight =
+CALCULATE ( SUM ( 'Fact_Order_Items'[freight_value] ), 'Fact_Orders'[order_status] = "delivered" )
 
-// --- 7. Previsions ---
-Forecast Revenue =
-CALCULATE (
-    SUM ( 'Fact_Forecast'[value] ),
-    'Fact_Forecast'[is_selected] = 1
-)
+// Delai moyen de livraison en jours (commandes livrees avec date)
+Avg Delivery Days =
+CALCULATE ( AVERAGE ( 'Fact_Orders'[delivery_days] ), 'Fact_Orders'[is_delivered_with_date] = 1 )
 
-Forecast Lower 80% =
-CALCULATE (
-    SUM ( 'Fact_Forecast'[lower_80] ),
-    'Fact_Forecast'[is_selected] = 1
-)
+// Part des commandes livrees apres la date estimee
+Late Delivery Rate % =
+DIVIDE ( CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), 'Fact_Orders'[is_delivered_with_date] = 1, 'Fact_Orders'[is_late] = 1 ), CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), 'Fact_Orders'[is_delivered_with_date] = 1 ), BLANK () )
 
-Forecast Upper 80% =
-CALCULATE (
-    SUM ( 'Fact_Forecast'[upper_80] ),
-    'Fact_Forecast'[is_selected] = 1
-)
-
-// --- 8. IBCS / Couleurs conditionnelles ---
-MoM Status Color =
-IF ( [Revenue MoM %] >= 0, "#44C088", "#ED7373" )
-
-Late Rate Color =
-IF ( [Late Delivery Rate %] <= 0.05, "#44C088", IF ( [Late Delivery Rate %] <= 0.08, "#E09F3E", "#ED7373" ) )
-
-Review Score Color =
-IF ( [Avg Review Score] >= 4.0, "#44C088", IF ( [Avg Review Score] >= 3.0, "#E09F3E", "#ED7373" ) )
+// Note moyenne des avis clients (1 a 5)
+Avg Review Score =
+AVERAGE ( 'Fact_Reviews'[review_score] )

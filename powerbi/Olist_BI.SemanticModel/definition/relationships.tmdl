@@ -6,10 +6,6 @@ relationship ea718db5-344f-5551-96b6-09d616f36559
 	fromColumn: Fact_Orders.customer_id
 	toColumn: Dim_Customer.customer_id
 
-relationship 8a826a89-5a79-555a-8f78-9d237fc222c0
-	fromColumn: Dim_Customer.zip_code_prefix
-	toColumn: Dim_Geography.zip_code_prefix
-
 relationship fb06c299-b571-5f0b-a139-0cc1e564f345
 	fromColumn: Fact_Order_Items.order_id
 	toColumn: Fact_Orders.order_id
@@ -33,7 +29,3 @@ relationship 3d1f00f3-ccf4-54f5-8ac2-3b1865c85d5e
 relationship c078f9a9-2778-5bd5-bc48-9cf9d03f1ce5
 	fromColumn: Fact_Reviews.order_id
 	toColumn: Fact_Orders.order_id
-
-relationship de91da76-8e99-5c2b-a23a-9bc2bdc15a90
-	fromColumn: Fact_Forecast.month_date
-	toColumn: Dim_Date.date_key

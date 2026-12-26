@@ -1,0 +1,78 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "v08DonutPayments",
+  "position": {
+    "x": 788,
+    "y": 206,
+    "z": 2001,
+    "width": 468,
+    "height": 244,
+    "tabOrder": 7
+  },
+  "visual": {
+    "visualType": "donutChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Dim_Payment_Type"
+                    }
+                  },
+                  "Property": "payment_label_fr"
+                }
+              },
+              "queryRef": "Dim_Payment_Type.payment_label_fr",
+              "nativeQueryRef": "payment_label_fr"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "_Measures"
+                    }
+                  },
+                  "Property": "Total Payments Value"
+                }
+              },
+              "queryRef": "_Measures.Total Payments Value",
+              "nativeQueryRef": "Total Payments Value"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Repartition des paiements par mode'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

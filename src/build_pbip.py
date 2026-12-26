@@ -1,24 +1,29 @@
 #!/usr/bin/env python3
-"""Generate a complete PBIP (TMDL + PBIR) Power BI Project for Olist BI.
+"""Generate the simplified Olist Power BI project (PBIP: TMDL + PBIR).
 
-Outputs under /home/tbk/Projects/powerbi/powerbi/:
-- Olist_BI.pbip
-- Olist_BI.SemanticModel/ (definition.pbism v4.2, TMDL model, 11 tables, relationships, measures)
-- Olist_BI.Report/ (definition.pbir v4.0, PBIR report.json, custom theme, 5 report pages)
+Matches CAHIER-DES-CHARGES-DU-PROJET-POWER-BI.docx directly:
+- Power Query M reads and cleans directly from data/raw/*.csv
+- 5 dimensions + 4 fact tables (fact constellation, 8 active 1:* relationships)
+- 18 core DAX measures matching the report KPI table
+- 4 report pages with titles, slicers, and simple colors
 """
 
 from __future__ import annotations
 
 import json
 import pathlib
+import shutil
 import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PBI_DIR = ROOT / "powerbi"
 SM_DIR = PBI_DIR / "Olist_BI.SemanticModel"
 REP_DIR = PBI_DIR / "Olist_BI.Report"
+PQ_DIR = PBI_DIR / "power_query"
+DAX_DIR = PBI_DIR / "dax"
 
 NAMESPACE = uuid.UUID("7f3c8e2a-91d4-4b6a-a0e5-1c2d3e4f5a6b")
+VISUAL_SCHEMA = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json"
 
 
 def det_uuid(name: str) -> str:
@@ -27,7 +32,6 @@ def det_uuid(name: str) -> str:
 
 def write_text(path: pathlib.Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    # UTF-8 without BOM per PBIP rules
     path.write_text(content, encoding="utf-8", newline="\n")
 
 
@@ -35,36 +39,278 @@ def write_json(path: pathlib.Path, obj: dict) -> None:
     write_text(path, json.dumps(obj, indent=2, ensure_ascii=False) + "\n")
 
 
-def m_csv_partition(table_name: str, filename: str, col_types: list[tuple[str, str]]) -> str:
-    ncols = len(col_types)
-    type_lines = ",\n".join(f'\t\t\t\t        {{"{c}", {t}}}' for c, t in col_types)
+def macro_region_m(state_col: str) -> str:
     return (
-        f"\tpartition {table_name} = m\n"
-        f"\t\tmode: import\n"
-        f"\t\tsource =\n"
-        f"\t\t\t\tlet\n"
-        f'\t\t\t\t    Source = Csv.Document(File.Contents(#"Source Folder" & "\\{filename}"), [Delimiter=",", Columns={ncols}, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),\n'
-        f"\t\t\t\t    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),\n"
-        f"\t\t\t\t    ChangedTypes = Table.TransformColumnTypes(PromotedHeaders, {{\n"
-        f"{type_lines}\n"
-        f'\t\t\t\t    }}, "en-US")\n'
-        f"\t\t\t\tin\n"
-        f"\t\t\t\t    ChangedTypes\n"
+        f"if List.Contains({{\"AC\",\"AM\",\"AP\",\"PA\",\"RO\",\"RR\",\"TO\"}}, [{state_col}]) then \"Nord\" "
+        f"else if List.Contains({{\"AL\",\"BA\",\"CE\",\"MA\",\"PB\",\"PE\",\"PI\",\"RN\",\"SE\"}}, [{state_col}]) then \"Nord-Est\" "
+        f"else if List.Contains({{\"DF\",\"GO\",\"MS\",\"MT\"}}, [{state_col}]) then \"Centre-Ouest\" "
+        f"else if List.Contains({{\"ES\",\"MG\",\"RJ\",\"SP\"}}, [{state_col}]) then \"Sud-Est\" "
+        f"else if List.Contains({{\"PR\",\"RS\",\"SC\"}}, [{state_col}]) then \"Sud\" "
+        f"else \"Autre\""
     )
+
+
+POWER_QUERIES: dict[str, str] = {
+    "Dim_Date": """let
+    StartDate = #date(2016, 9, 1),
+    EndDate = #date(2018, 10, 31),
+    DayCount = Duration.Days(EndDate - StartDate) + 1,
+    DateList = List.Dates(StartDate, DayCount, #duration(1, 0, 0, 0)),
+    ToTable = Table.FromList(DateList, Splitter.SplitByNothing(), {"date_key"}),
+    TypedDate = Table.TransformColumnTypes(ToTable, {{"date_key", type date}}),
+    AddYear = Table.AddColumn(TypedDate, "year", each Date.Year([date_key]), Int64.Type),
+    AddQuarter = Table.AddColumn(AddYear, "quarter", each "T" & Text.From(Date.QuarterOfYear([date_key])), type text),
+    AddMonth = Table.AddColumn(AddQuarter, "month", each Date.Month([date_key]), Int64.Type),
+    AddMonthName = Table.AddColumn(AddMonth, "month_name", each Date.MonthName([date_key], "fr-FR"), type text),
+    AddYearMonth = Table.AddColumn(AddMonthName, "year_month", each Date.ToText([date_key], "yyyy-MM"), type text),
+    AddYearMonthSort = Table.AddColumn(AddYearMonth, "year_month_sort", each Date.Year([date_key]) * 100 + Date.Month([date_key]), Int64.Type),
+    AddDayOfWeek = Table.AddColumn(AddYearMonthSort, "day_of_week", each Date.DayOfWeek([date_key], Day.Monday) + 1, Int64.Type),
+    AddIsWeekend = Table.AddColumn(AddDayOfWeek, "is_weekend", each if Date.DayOfWeek([date_key], Day.Monday) >= 5 then 1 else 0, Int64.Type),
+    AddCompleteMonth = Table.AddColumn(AddIsWeekend, "is_complete_month", each if [date_key] >= #date(2017, 1, 1) and [date_key] <= #date(2018, 8, 31) then 1 else 0, Int64.Type)
+in
+    AddCompleteMonth""",
+
+    "Dim_Customer": f"""let
+    Source = Csv.Document(File.Contents(#"Source Folder" & "\\olist_customers_dataset.csv"), [Delimiter=",", Columns=5, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    RenamedCols = Table.RenameColumns(PromotedHeaders, {{
+        {{"customer_zip_code_prefix", "zip_code_prefix"}}
+    }}),
+    TypedCols = Table.TransformColumnTypes(RenamedCols, {{
+        {{"customer_id", type text}},
+        {{"customer_unique_id", type text}},
+        {{"zip_code_prefix", type text}},
+        {{"customer_city", type text}},
+        {{"customer_state", type text}}
+    }}, "en-US"),
+    PaddedZip = Table.TransformColumns(TypedCols, {{
+        {{"zip_code_prefix", each Text.PadStart(Text.Trim(_), 5, "0"), type text}},
+        {{"customer_city", each Text.Proper(Text.Trim(_)), type text}},
+        {{"customer_state", each Text.Upper(Text.Trim(_)), type text}}
+    }}),
+    AddRegion = Table.AddColumn(PaddedZip, "macro_region", each {macro_region_m("customer_state")}, type text),
+    Deduplicated = Table.Distinct(AddRegion, {{"customer_id"}})
+in
+    Deduplicated""",
+
+    "Dim_Seller": f"""let
+    Source = Csv.Document(File.Contents(#"Source Folder" & "\\olist_sellers_dataset.csv"), [Delimiter=",", Columns=4, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    RenamedCols = Table.RenameColumns(PromotedHeaders, {{
+        {{"seller_zip_code_prefix", "zip_code_prefix"}}
+    }}),
+    TypedCols = Table.TransformColumnTypes(RenamedCols, {{
+        {{"seller_id", type text}},
+        {{"zip_code_prefix", type text}},
+        {{"seller_city", type text}},
+        {{"seller_state", type text}}
+    }}, "en-US"),
+    Standardized = Table.TransformColumns(TypedCols, {{
+        {{"zip_code_prefix", each Text.PadStart(Text.Trim(_), 5, "0"), type text}},
+        {{"seller_city", each Text.Proper(Text.Trim(_)), type text}},
+        {{"seller_state", each Text.Upper(Text.Trim(_)), type text}}
+    }}),
+    AddRegion = Table.AddColumn(Standardized, "macro_region", each {macro_region_m("seller_state")}, type text),
+    Deduplicated = Table.Distinct(AddRegion, {{"seller_id"}})
+in
+    Deduplicated""",
+
+    "Dim_Product": """let
+    Source = Csv.Document(File.Contents(#"Source Folder" & "\\olist_products_dataset.csv"), [Delimiter=",", Columns=9, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    RenamedTypos = Table.RenameColumns(PromotedHeaders, {
+        {"product_name_lenght", "product_name_length"},
+        {"product_description_lenght", "product_description_length"}
+    }),
+    ReplacedEmptyCat = Table.ReplaceValue(RenamedTypos, "", "unknown", Replacer.ReplaceValue, {"product_category_name"}),
+    TypedCols = Table.TransformColumnTypes(ReplacedEmptyCat, {
+        {"product_id", type text},
+        {"product_category_name", type text},
+        {"product_name_length", Int64.Type},
+        {"product_description_length", Int64.Type},
+        {"product_photos_qty", Int64.Type},
+        {"product_weight_g", type number},
+        {"product_length_cm", type number},
+        {"product_height_cm", type number},
+        {"product_width_cm", type number}
+    }, "en-US"),
+    ReplacedNulls = Table.ReplaceValue(TypedCols, null, "unknown", Replacer.ReplaceValue, {"product_category_name"}),
+    ReplacedNullNums = Table.ReplaceValue(ReplacedNulls, null, 0, Replacer.ReplaceValue, {
+        "product_name_length", "product_description_length", "product_photos_qty",
+        "product_weight_g", "product_length_cm", "product_height_cm", "product_width_cm"
+    }),
+    TransSource = Csv.Document(File.Contents(#"Source Folder" & "\\product_category_name_translation.csv"), [Delimiter=",", Columns=2, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+    TransPromoted = Table.PromoteHeaders(TransSource, [PromoteAllScalars=true]),
+    FirstColName = Table.ColumnNames(TransPromoted){0},
+    TransClean = Table.RenameColumns(TransPromoted, {{FirstColName, "product_category_name"}}),
+    Merged = Table.NestedJoin(ReplacedNullNums, {"product_category_name"}, TransClean, {"product_category_name"}, "Trans", JoinKind.LeftOuter),
+    Expanded = Table.ExpandTableColumn(Merged, "Trans", {"product_category_name_english"}, {"category_en_raw"}),
+    AddCategoryEn = Table.AddColumn(Expanded, "category_en", each
+        if [category_en_raw] <> null and [category_en_raw] <> "" then [category_en_raw]
+        else if [product_category_name] = "pc_gamer" then "pc_gamer"
+        else if [product_category_name] = "portateis_cozinha_e_preparadores_de_alimentos" then "small_kitchen_appliances"
+        else if [product_category_name] = "unknown" then "unknown"
+        else [product_category_name], type text),
+    AddVolume = Table.AddColumn(AddCategoryEn, "product_volume_cm3", each [product_length_cm] * [product_height_cm] * [product_width_cm], type number),
+    RenamedCat = Table.RenameColumns(AddVolume, {{"product_category_name", "category_pt"}}),
+    RemovedUnused = Table.RemoveColumns(RenamedCat, {"category_en_raw", "product_name_length", "product_description_length"}),
+    Deduplicated = Table.Distinct(RemovedUnused, {"product_id"})
+in
+    Deduplicated""",
+
+    "Dim_Payment_Type": """let
+    Source = Csv.Document(File.Contents(#"Source Folder" & "\\olist_order_payments_dataset.csv"), [Delimiter=",", Columns=5, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    SelectedCol = Table.SelectColumns(PromotedHeaders, {"payment_type"}),
+    TypedCol = Table.TransformColumnTypes(SelectedCol, {{"payment_type", type text}}, "en-US"),
+    Deduplicated = Table.Distinct(TypedCol, {"payment_type"}),
+    AddLabel = Table.AddColumn(Deduplicated, "payment_label_fr", each
+        if [payment_type] = "credit_card" then "Carte de credit"
+        else if [payment_type] = "boleto" then "Boleto bancaire"
+        else if [payment_type] = "voucher" then "Bon d'achat"
+        else if [payment_type] = "debit_card" then "Carte de debit"
+        else "Non defini", type text)
+in
+    AddLabel""",
+
+    "Fact_Orders": """let
+    Source = Csv.Document(File.Contents(#"Source Folder" & "\\olist_orders_dataset.csv"), [Delimiter=",", Columns=8, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    TypedCols = Table.TransformColumnTypes(PromotedHeaders, {
+        {"order_id", type text},
+        {"customer_id", type text},
+        {"order_status", type text},
+        {"order_purchase_timestamp", type datetime},
+        {"order_approved_at", type datetime},
+        {"order_delivered_carrier_date", type datetime},
+        {"order_delivered_customer_date", type datetime},
+        {"order_estimated_delivery_date", type datetime}
+    }, "en-US"),
+    Deduplicated = Table.Distinct(TypedCols, {"order_id"}),
+    AddPurchaseDate = Table.AddColumn(Deduplicated, "purchase_date", each Date.From([order_purchase_timestamp]), type date),
+    AddDeliveredDate = Table.AddColumn(AddPurchaseDate, "delivered_date", each if [order_delivered_customer_date] <> null then Date.From([order_delivered_customer_date]) else null, type date),
+    AddEstimatedDate = Table.AddColumn(AddDeliveredDate, "estimated_date", each if [order_estimated_delivery_date] <> null then Date.From([order_estimated_delivery_date]) else null, type date),
+    AddDeliveredFlag = Table.AddColumn(AddEstimatedDate, "is_delivered_with_date", each if [order_status] = "delivered" and [delivered_date] <> null then 1 else 0, Int64.Type),
+    AddDeliveryDays = Table.AddColumn(AddDeliveredFlag, "delivery_days", each if [is_delivered_with_date] = 1 and [order_delivered_customer_date] >= [order_purchase_timestamp] then Number.Round(Duration.TotalDays([order_delivered_customer_date] - [order_purchase_timestamp]), 2) else null, type number),
+    AddEstimatedDays = Table.AddColumn(AddDeliveryDays, "estimated_days", each if [estimated_date] <> null then Number.Round(Duration.TotalDays([order_estimated_delivery_date] - [order_purchase_timestamp]), 2) else null, type number),
+    AddDelayDays = Table.AddColumn(AddEstimatedDays, "delay_days", each if [is_delivered_with_date] = 1 then Duration.Days([delivered_date] - [estimated_date]) else null, Int64.Type),
+    AddIsLate = Table.AddColumn(AddDelayDays, "is_late", each if [is_delivered_with_date] = 1 and [delay_days] > 0 then 1 else 0, Int64.Type),
+    AddDelayBucket = Table.AddColumn(AddIsLate, "delay_bucket", each
+        if [is_delivered_with_date] = 0 then "Non livre"
+        else if [delay_days] < -3 then "En avance (>3 j)"
+        else if [delay_days] <= 0 then "A l'heure"
+        else if [delay_days] <= 3 then "Retard 1-3 j"
+        else if [delay_days] <= 7 then "Retard 4-7 j"
+        else if [delay_days] <= 14 then "Retard 8-14 j"
+        else "Retard >14 j", type text),
+    AddDelaySort = Table.AddColumn(AddDelayBucket, "delay_bucket_sort", each
+        if [delay_bucket] = "En avance (>3 j)" then 1
+        else if [delay_bucket] = "A l'heure" then 2
+        else if [delay_bucket] = "Retard 1-3 j" then 3
+        else if [delay_bucket] = "Retard 4-7 j" then 4
+        else if [delay_bucket] = "Retard 8-14 j" then 5
+        else if [delay_bucket] = "Retard >14 j" then 6
+        else 7, Int64.Type),
+    RemovedUnused = Table.RemoveColumns(AddDelaySort, {
+        "order_approved_at", "order_delivered_carrier_date",
+        "order_delivered_customer_date", "order_estimated_delivery_date"
+    }),
+    RenamedCols = Table.RenameColumns(RemovedUnused, {{"order_purchase_timestamp", "purchase_timestamp"}})
+in
+    RenamedCols""",
+
+    "Fact_Order_Items": """let
+    Source = Csv.Document(File.Contents(#"Source Folder" & "\\olist_order_items_dataset.csv"), [Delimiter=",", Columns=7, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    TypedCols = Table.TransformColumnTypes(PromotedHeaders, {
+        {"order_id", type text},
+        {"order_item_id", Int64.Type},
+        {"product_id", type text},
+        {"seller_id", type text},
+        {"shipping_limit_date", type datetime},
+        {"price", type number},
+        {"freight_value", type number}
+    }, "en-US"),
+    RemovedUnused = Table.RemoveColumns(TypedCols, {"shipping_limit_date"}),
+    AddItemTotal = Table.AddColumn(RemovedUnused, "item_total", each [price] + [freight_value], type number),
+    Deduplicated = Table.Distinct(AddItemTotal, {"order_id", "order_item_id"})
+in
+    Deduplicated""",
+
+    "Fact_Payments": """let
+    Source = Csv.Document(File.Contents(#"Source Folder" & "\\olist_order_payments_dataset.csv"), [Delimiter=",", Columns=5, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    TypedCols = Table.TransformColumnTypes(PromotedHeaders, {
+        {"order_id", type text},
+        {"payment_sequential", Int64.Type},
+        {"payment_type", type text},
+        {"payment_installments", Int64.Type},
+        {"payment_value", type number}
+    }, "en-US"),
+    Deduplicated = Table.Distinct(TypedCols, {"order_id", "payment_sequential"})
+in
+    Deduplicated""",
+
+    "Fact_Reviews": """let
+    Source = Csv.Document(File.Contents(#"Source Folder" & "\\olist_order_reviews_dataset.csv"), [Delimiter=",", Columns=7, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    TypedCols = Table.TransformColumnTypes(PromotedHeaders, {
+        {"review_id", type text},
+        {"order_id", type text},
+        {"review_score", Int64.Type},
+        {"review_comment_title", type text},
+        {"review_comment_message", type text},
+        {"review_creation_date", type datetime},
+        {"review_answer_timestamp", type datetime}
+    }, "en-US"),
+    Deduplicated = Table.Distinct(TypedCols, {"review_id", "order_id"}),
+    AddHasComment = Table.AddColumn(Deduplicated, "has_comment", each
+        if ([review_comment_title] <> null and Text.Trim([review_comment_title]) <> "")
+        or ([review_comment_message] <> null and Text.Trim([review_comment_message]) <> "")
+        then 1 else 0, Int64.Type),
+    AddCreationDate = Table.AddColumn(AddHasComment, "review_date", each Date.From([review_creation_date]), type date),
+    AddAnswerDate = Table.AddColumn(AddCreationDate, "answer_date", each Date.From([review_answer_timestamp]), type date),
+    RemovedUnused = Table.RemoveColumns(AddAnswerDate, {
+        "review_comment_title", "review_comment_message",
+        "review_creation_date", "review_answer_timestamp"
+    })
+in
+    RemovedUnused""",
+}
+
+
+MEASURES = [
+    ("Total Revenue", "Chiffre d'affaires des commandes livrees hors fret (BRL)", "Ventes", "#,##0.00", "CALCULATE ( SUM ( 'Fact_Order_Items'[price] ), 'Fact_Orders'[order_status] = \"delivered\" )"),
+    ("Total Orders", "Nombre de commandes livrees distinctes", "Ventes", "#,##0", "CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), 'Fact_Orders'[order_status] = \"delivered\" )"),
+    ("Average Order Value", "Panier moyen par commande livree (BRL)", "Ventes", "#,##0.00", "DIVIDE ( [Total Revenue], [Total Orders], BLANK () )"),
+    ("Gross Order Value", "Valeur brute commandes livrees (CA plus fret, BRL)", "Ventes", "#,##0.00", "[Total Revenue] + [Total Freight]"),
+    ("Cancellation Rate %", "Part des commandes annulees sur le total", "Ventes", "0.00%", "DIVIDE ( CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), 'Fact_Orders'[order_status] = \"canceled\" ), DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), BLANK () )"),
+    ("Revenue PM", "Chiffre d'affaires du mois precedent (BRL)", "Temporel", "#,##0.00", "CALCULATE ( [Total Revenue], DATEADD ( 'Dim_Date'[date_key], -1, MONTH ) )"),
+    ("Revenue MoM %", "Evolution mensuelle du chiffre d'affaires", "Temporel", "+0.0%;-0.0%;0.0%", "DIVIDE ( [Total Revenue] - [Revenue PM], [Revenue PM], BLANK () )"),
+    ("Revenue YoY %", "Evolution annuelle du chiffre d'affaires (N vs N-1)", "Temporel", "+0.0%;-0.0%;0.0%", "VAR _py = CALCULATE ( [Total Revenue], SAMEPERIODLASTYEAR ( 'Dim_Date'[date_key] ) ) RETURN DIVIDE ( [Total Revenue] - _py, _py, BLANK () )"),
+    ("Unique Customers", "Clients uniques ayant une commande livree", "Clients", "#,##0", "CALCULATE ( DISTINCTCOUNT ( 'Dim_Customer'[customer_unique_id] ), CROSSFILTER ( 'Fact_Orders'[customer_id], 'Dim_Customer'[customer_id], BOTH ), 'Fact_Orders'[order_status] = \"delivered\" )"),
+    ("Repeat Customer Rate %", "Part des clients uniques ayant passe plus d'une commande livree", "Clients", "0.00%", "VAR _repeat = SUMX ( VALUES ( 'Dim_Customer'[customer_unique_id] ), VAR _cnt = CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), CROSSFILTER ( 'Fact_Orders'[customer_id], 'Dim_Customer'[customer_id], BOTH ), 'Fact_Orders'[order_status] = \"delivered\" ) RETURN IF ( _cnt > 1, 1, 0 ) ) RETURN DIVIDE ( _repeat, [Unique Customers], BLANK () )"),
+    ("Revenue per Customer", "Chiffre d'affaires moyen par client unique (BRL)", "Clients", "#,##0.00", "DIVIDE ( [Total Revenue], [Unique Customers], BLANK () )"),
+    ("Total Items Sold", "Nombre d'articles vendus sur commandes livrees", "Produits et Paiements", "#,##0", "CALCULATE ( COUNTROWS ( 'Fact_Order_Items' ), 'Fact_Orders'[order_status] = \"delivered\" )"),
+    ("Active Sellers", "Nombre de vendeurs actifs distincts sur commandes livrees", "Produits et Paiements", "#,##0", "CALCULATE ( DISTINCTCOUNT ( 'Fact_Order_Items'[seller_id] ), 'Fact_Orders'[order_status] = \"delivered\" )"),
+    ("Total Payments Value", "Montant total des paiements enregistres (BRL)", "Produits et Paiements", "#,##0.00", "SUM ( 'Fact_Payments'[payment_value] )"),
+    ("Total Freight", "Cout total du fret sur commandes livrees (BRL)", "Logistique et Avis", "#,##0.00", "CALCULATE ( SUM ( 'Fact_Order_Items'[freight_value] ), 'Fact_Orders'[order_status] = \"delivered\" )"),
+    ("Avg Delivery Days", "Delai moyen de livraison en jours (commandes livrees avec date)", "Logistique et Avis", "0.00", "CALCULATE ( AVERAGE ( 'Fact_Orders'[delivery_days] ), 'Fact_Orders'[is_delivered_with_date] = 1 )"),
+    ("Late Delivery Rate %", "Part des commandes livrees apres la date estimee", "Logistique et Avis", "0.00%", "DIVIDE ( CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), 'Fact_Orders'[is_delivered_with_date] = 1, 'Fact_Orders'[is_late] = 1 ), CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), 'Fact_Orders'[is_delivered_with_date] = 1 ), BLANK () )"),
+    ("Avg Review Score", "Note moyenne des avis clients (1 a 5)", "Logistique et Avis", "0.00", "AVERAGE ( 'Fact_Reviews'[review_score] )"),
+]
 
 
 def col_block(
     name: str,
     dtype: str,
-    source_col: str | None = None,
     hidden: bool = False,
     is_key: bool = False,
     summarize: str = "none",
     fmt: str | None = None,
     sort_by: str | None = None,
 ) -> str:
-    lines = [f"\tcolumn {name}"]
-    lines.append(f"\t\tdataType: {dtype}")
+    lines = [f"\tcolumn {name}", f"\t\tdataType: {dtype}"]
     if hidden:
         lines.append("\t\tisHidden")
     if is_key:
@@ -74,13 +320,22 @@ def col_block(
     lines.append(f"\t\tsummarizeBy: {summarize}")
     if sort_by:
         lines.append(f"\t\tsortByColumn: {sort_by}")
-    lines.append(f"\t\tsourceColumn: {source_col or name}")
+    lines.append(f"\t\tsourceColumn: {name}")
     return "\n".join(lines) + "\n"
+
+
+def m_partition(table_name: str, m_code: str) -> str:
+    indented = "\n".join(f"\t\t\t\t{line}" if line else "" for line in m_code.splitlines())
+    return (
+        f"\tpartition {table_name} = m\n"
+        f"\t\tmode: import\n"
+        f"\t\tsource =\n"
+        f"{indented}\n"
+    )
 
 
 def table_tmdl(
     name: str,
-    filename: str,
     cols: list[dict],
     extra_blocks: str = "",
     data_category: str | None = None,
@@ -92,13 +347,11 @@ def table_tmdl(
     if extra_blocks:
         parts.append(extra_blocks.rstrip())
         parts.append("")
-    m_types = []
     for c in cols:
         parts.append(
             col_block(
                 c["name"],
                 c["dtype"],
-                source_col=c.get("src"),
                 hidden=c.get("hidden", False),
                 is_key=c.get("key", False),
                 summarize=c.get("sum", "none"),
@@ -106,76 +359,22 @@ def table_tmdl(
                 sort_by=c.get("sort_by"),
             )
         )
-        m_types.append((c.get("src", c["name"]), c["m_type"]))
-    parts.append(m_csv_partition(name, filename, m_types))
+    parts.append(m_partition(name, POWER_QUERIES[name]))
     return "\n".join(parts)
 
 
-MEASURES = [
-    ("Total Revenue", "Chiffre d'affaires HT des commandes livrees (BRL)", "Ventes", "#,##0.00", "CALCULATE ( SUM ( 'Fact_Order_Items'[price] ), 'Fact_Order_Items'[order_status] = \"delivered\" )"),
-    ("Total Revenue All Status", "Chiffre d'affaires brut tous statuts (BRL)", "Ventes", "#,##0.00", "SUM ( 'Fact_Order_Items'[price] )"),
-    ("Total Freight", "Cout total du fret sur commandes livrees (BRL)", "Logistique", "#,##0.00", "CALCULATE ( SUM ( 'Fact_Order_Items'[freight_value] ), 'Fact_Order_Items'[order_status] = \"delivered\" )"),
-    ("Gross Order Value", "Valeur brute totale GMV plus fret (BRL)", "Ventes", "#,##0.00", "[Total Revenue] + [Total Freight]"),
-    ("Freight Share %", "Part du fret dans la valeur brute totale", "Logistique", "0.00%", "DIVIDE ( [Total Freight], [Gross Order Value], BLANK () )"),
-    ("Total Orders", "Nombre de commandes livrees distinctes", "Ventes", "#,##0", "CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), 'Fact_Orders'[order_status] = \"delivered\" )"),
-    ("Delivered With Date", "Commandes livrees ayant une date de livraison renseignee", "Logistique", "#,##0", "CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), 'Fact_Orders'[is_delivered] = 1 )"),
-    ("Total Orders All", "Nombre total de commandes tous statuts", "Ventes", "#,##0", "DISTINCTCOUNT ( 'Fact_Orders'[order_id] )"),
-    ("Average Order Value", "Panier moyen par commande livree (BRL)", "Ventes", "#,##0.00", "DIVIDE ( [Total Revenue], [Total Orders], BLANK () )"),
-    ("Total Items Sold", "Nombre d'articles vendus sur commandes livrees", "Produits", "#,##0", "CALCULATE ( COUNTROWS ( 'Fact_Order_Items' ), 'Fact_Order_Items'[order_status] = \"delivered\" )"),
-    ("Avg Items per Order", "Nombre moyen d'articles par commande", "Produits", "0.00", "DIVIDE ( [Total Items Sold], [Total Orders], BLANK () )"),
-    ("Canceled Orders", "Nombre de commandes annulees", "Ventes", "#,##0", "CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), 'Fact_Orders'[order_status] = \"canceled\" )"),
-    ("Cancellation Rate %", "Taux d'annulation sur l'ensemble des commandes", "Ventes", "0.00%", "DIVIDE ( [Canceled Orders], [Total Orders All], BLANK () )"),
-    ("Revenue PM", "Chiffre d'affaires du mois precedent", "Temporel", "#,##0.00", "CALCULATE ( [Total Revenue], DATEADD ( 'Dim_Date'[date_key], -1, MONTH ) )"),
-    ("Revenue MoM %", "Croissance mensuelle du chiffre d'affaires", "Temporel", "+0.0%;-0.0%;0.0%", "DIVIDE ( [Total Revenue] - [Revenue PM], [Revenue PM], BLANK () )"),
-    ("Revenue PY", "Chiffre d'affaires N-1 meme periode", "Temporel", "#,##0.00", "CALCULATE ( [Total Revenue], SAMEPERIODLASTYEAR ( 'Dim_Date'[date_key] ) )"),
-    ("Revenue YoY %", "Croissance annuelle du chiffre d'affaires", "Temporel", "+0.0%;-0.0%;0.0%", "DIVIDE ( [Total Revenue] - [Revenue PY], [Revenue PY], BLANK () )"),
-    ("Revenue YTD", "Chiffre d'affaires cumule annuel", "Temporel", "#,##0.00", "TOTALYTD ( [Total Revenue], 'Dim_Date'[date_key] )"),
-    ("Revenue 3M Moving Avg", "Moyenne mobile 3 mois du chiffre d'affaires", "Temporel", "#,##0.00", "AVERAGEX ( DATESINPERIOD ( 'Dim_Date'[date_key], LASTDATE ( 'Dim_Date'[date_key] ), -3, MONTH ), [Total Revenue] )"),
-    ("Unique Customers", "Nombre de clients uniques ayant une commande livree", "Clients", "#,##0", "CALCULATE ( DISTINCTCOUNT ( 'Dim_Customer'[customer_unique_id] ), CROSSFILTER ( 'Fact_Orders'[customer_id], 'Dim_Customer'[customer_id], BOTH ), 'Fact_Orders'[order_status] = \"delivered\" )"),
-    ("Repeat Customers", "Clients uniques ayant passe plus d'une commande livree", "Clients", "#,##0", "SUMX ( VALUES ( 'Dim_Customer'[customer_unique_id] ), VAR _ordCnt = CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), CROSSFILTER ( 'Fact_Orders'[customer_id], 'Dim_Customer'[customer_id], BOTH ), 'Fact_Orders'[order_status] = \"delivered\" ) RETURN IF ( _ordCnt > 1, 1, 0 ) )"),
-    ("Repeat Customer Rate %", "Part des clients uniques recurrents", "Clients", "0.00%", "DIVIDE ( [Repeat Customers], [Unique Customers], BLANK () )"),
-    ("Revenue per Customer", "Chiffre d'affaires moyen par client unique", "Clients", "#,##0.00", "DIVIDE ( [Total Revenue], [Unique Customers], BLANK () )"),
-    ("Avg Delivery Days", "Delai reel moyen de livraison (jours)", "Logistique", "0.00", "CALCULATE ( AVERAGE ( 'Fact_Orders'[delivery_days] ), 'Fact_Orders'[is_delivered] = 1 )"),
-    ("Avg Estimated Days", "Delai estime moyen annonce au client (jours)", "Logistique", "0.00", "CALCULATE ( AVERAGE ( 'Fact_Orders'[estimated_days] ), 'Fact_Orders'[is_delivered] = 1 )"),
-    ("Delivery Margin Days", "Marge moyenne entre delai estime et delai reel", "Logistique", "+0.0;-0.0;0.0", "[Avg Estimated Days] - [Avg Delivery Days]"),
-    ("Late Orders", "Commandes livrees apres la date estimee", "Logistique", "#,##0", "CALCULATE ( DISTINCTCOUNT ( 'Fact_Orders'[order_id] ), 'Fact_Orders'[is_delivered] = 1, 'Fact_Orders'[is_late] = 1 )"),
-    ("Late Delivery Rate %", "Taux de commandes livrees en retard", "Logistique", "0.00%", "DIVIDE ( [Late Orders], [Delivered With Date], BLANK () )"),
-    ("On-Time Delivery Rate %", "Taux de livraisons respectant la date estimee", "Logistique", "0.00%", "1 - [Late Delivery Rate %]"),
-    ("Avg Delay When Late", "Retard moyen des commandes en retard (jours)", "Logistique", "0.0", "CALCULATE ( AVERAGE ( 'Fact_Orders'[delay_days] ), 'Fact_Orders'[is_delivered] = 1, 'Fact_Orders'[delay_days] > 0 )"),
-    ("Avg Carrier Handoff Days", "Delai moyen de remise au transporteur (jours)", "Logistique", "0.00", "CALCULATE ( AVERAGE ( 'Fact_Orders'[carrier_handoff_days] ), 'Fact_Orders'[is_delivered] = 1 )"),
-    ("Avg Review Score", "Score moyen des avis clients tous statuts (1 a 5)", "Satisfaction", "0.00", "AVERAGE ( 'Fact_Reviews'[review_score] )"),
-    ("Avg Review Score Delivered", "Score moyen des avis sur commandes livrees uniquement (1 a 5)", "Satisfaction", "0.00", "CALCULATE ( AVERAGE ( 'Fact_Reviews'[review_score] ), 'Fact_Reviews'[order_status] = \"delivered\" )"),
-    ("Review Count", "Nombre d'avis clients dedoublonnes", "Satisfaction", "#,##0", "COUNTROWS ( 'Fact_Reviews' )"),
-    ("Positive Reviews %", "Part des avis 4 et 5 etoiles", "Satisfaction", "0.0%", "DIVIDE ( CALCULATE ( COUNTROWS ( 'Fact_Reviews' ), 'Fact_Reviews'[review_score] >= 4 ), [Review Count], BLANK () )"),
-    ("Detractor Reviews %", "Part des avis 1 et 2 etoiles", "Satisfaction", "0.0%", "DIVIDE ( CALCULATE ( COUNTROWS ( 'Fact_Reviews' ), 'Fact_Reviews'[review_score] <= 2 ), [Review Count], BLANK () )"),
-    ("Active Sellers", "Nombre de vendeurs actifs distincts tous statuts", "Produits", "#,##0", "DISTINCTCOUNT ( 'Fact_Order_Items'[seller_id] )"),
-    ("Active Sellers Delivered", "Nombre de vendeurs avec au moins une commande livree", "Produits", "#,##0", "CALCULATE ( DISTINCTCOUNT ( 'Fact_Order_Items'[seller_id] ), 'Fact_Order_Items'[order_status] = \"delivered\" )"),
-    ("Active Products", "Nombre de produits vendus distincts tous statuts", "Produits", "#,##0", "DISTINCTCOUNT ( 'Fact_Order_Items'[product_id] )"),
-    ("Total Payments Value", "Montant total des paiements enregistres tous statuts (BRL, hors preuve de reglement)", "Paiements", "#,##0.00", "SUM ( 'Fact_Payments'[payment_value] )"),
-    ("Avg Installments", "Nombre moyen de mensualites de paiement", "Paiements", "0.00", "AVERAGE ( 'Fact_Payments'[payment_installments] )"),
-    ("Forecast Revenue", "Prevision mensuelle du modele selectionne sur validation (BRL)", "Previsions", "#,##0.00", "CALCULATE ( SUM ( 'Fact_Forecast'[value] ), 'Fact_Forecast'[is_selected] = 1 )"),
-    ("Forecast Lower 80%", "Borne basse intervalle approx. 80% (BRL)", "Previsions", "#,##0.00", "CALCULATE ( SUM ( 'Fact_Forecast'[lower_80] ), 'Fact_Forecast'[is_selected] = 1 )"),
-    ("Forecast Upper 80%", "Borne haute intervalle approx. 80% (BRL)", "Previsions", "#,##0.00", "CALCULATE ( SUM ( 'Fact_Forecast'[upper_80] ), 'Fact_Forecast'[is_selected] = 1 )"),
-    ("MoM Status Color", "Couleur IBCS selon croissance mensuelle", "Couleurs", "", "IF ( [Revenue MoM %] >= 0, \"#44C088\", \"#ED7373\" )"),
-    ("Late Rate Color", "Couleur IBCS selon taux de retard SLA", "Couleurs", "", "IF ( [Late Delivery Rate %] <= 0.05, \"#44C088\", IF ( [Late Delivery Rate %] <= 0.08, \"#E09F3E\", \"#ED7373\" ) )"),
-    ("Review Score Color", "Couleur IBCS selon note moyenne avis", "Couleurs", "", "IF ( [Avg Review Score] >= 4.0, \"#44C088\", IF ( [Avg Review Score] >= 3.0, \"#E09F3E\", \"#ED7373\" ) )"),
-]
-
-
 def build_measures_table() -> str:
-    lines = [
-        "table _Measures",
-        f"\tlineageTag: {det_uuid('table:_Measures')}",
-        "",
-    ]
+    lines = ["table _Measures", f"\tlineageTag: {det_uuid('table:_Measures')}", ""]
     for m_name, desc, folder, fmt, expr in MEASURES:
-        lines.append(f"\t/// {desc}")
-        lines.append(f"\tmeasure '{m_name}' =")
-        lines.append(f"\t\t\t{expr}")
-        lines.append(f"\t\tformatString: {fmt}")
-        lines.append(f"\t\tdisplayFolder: {folder}")
-        lines.append(f"\t\tlineageTag: {det_uuid('measure:' + m_name)}")
-        lines.append("")
+        lines.extend([
+            f"\t/// {desc}",
+            f"\tmeasure '{m_name}' =",
+            f"\t\t\t{expr}",
+            f"\t\tformatString: {fmt}",
+            f"\t\tdisplayFolder: {folder}",
+            f"\t\tlineageTag: {det_uuid('measure:' + m_name)}",
+            "",
+        ])
     lines.extend([
         "\tcolumn _Placeholder",
         "\t\tdataType: int64",
@@ -189,6 +388,30 @@ def build_measures_table() -> str:
         "",
     ])
     return "\n".join(lines)
+
+
+def write_reference_scripts() -> None:
+    PQ_DIR.mkdir(parents=True, exist_ok=True)
+    for name, m_code in POWER_QUERIES.items():
+        header = (
+            f"// Power Query (M) — {name}\n"
+            f'// Parametre : #"Source Folder" (exemple : C:\\olist_powerbi\\data\\raw)\n\n'
+        )
+        write_text(PQ_DIR / f"{name}.pq", header + m_code + "\n")
+
+    dax_lines = [
+        "/* Olist E-Commerce BI — Catalogue DAX (18 mesures) */",
+        "/* Synchronise avec powerbi/Olist_BI.SemanticModel/definition/tables/_Measures.tmdl */",
+        "",
+    ]
+    current_folder = ""
+    for m_name, desc, folder, _fmt, expr in MEASURES:
+        if folder != current_folder:
+            current_folder = folder
+            dax_lines.append(f"// --- {folder} ---")
+        dax_lines.append(f"// {desc}")
+        dax_lines.append(f"{m_name} =\n{expr}\n")
+    write_text(DAX_DIR / "olist_measures.dax", "\n".join(dax_lines))
 
 
 def build_semantic_model() -> None:
@@ -214,7 +437,6 @@ def build_semantic_model() -> None:
 
     table_names = [
         "Dim_Date",
-        "Dim_Geography",
         "Dim_Customer",
         "Dim_Product",
         "Dim_Seller",
@@ -223,7 +445,6 @@ def build_semantic_model() -> None:
         "Fact_Order_Items",
         "Fact_Payments",
         "Fact_Reviews",
-        "Fact_Forecast",
         "_Measures",
     ]
     model_lines = [
@@ -237,36 +458,29 @@ def build_semantic_model() -> None:
     ]
     for t in table_names:
         model_lines.append(f"ref table {t}")
-    model_lines.append("")
-    model_lines.append("ref expression 'Source Folder'")
-    model_lines.append("")
+    model_lines.extend(["", "ref expression 'Source Folder'", ""])
     write_text(def_dir / "model.tmdl", "\n".join(model_lines))
 
-    # Parameterized folder path — users update this once in Power Query on Windows
-    default_win_path = "C:\\\\olist_powerbi\\\\data\\\\warehouse"
+    # Single-backslash literal path in Power Query M
     write_text(
         def_dir / "expressions.tmdl",
-        f'expression \'Source Folder\' = "{default_win_path}" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]\n'
+        'expression \'Source Folder\' = "C:\\olist_powerbi\\data\\raw" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]\n'
         f"\tlineageTag: {det_uuid('expr:Source Folder')}\n",
     )
 
     rels = [
-        ("Fact_Orders.purchase_date", "Dim_Date.date_key", True),
-        ("Fact_Orders.customer_id", "Dim_Customer.customer_id", True),
-        ("Dim_Customer.zip_code_prefix", "Dim_Geography.zip_code_prefix", True),
-        ("Fact_Order_Items.order_id", "Fact_Orders.order_id", True),
-        ("Fact_Order_Items.product_id", "Dim_Product.product_id", True),
-        ("Fact_Order_Items.seller_id", "Dim_Seller.seller_id", True),
-        ("Fact_Payments.order_id", "Fact_Orders.order_id", True),
-        ("Fact_Payments.payment_type", "Dim_Payment_Type.payment_type", True),
-        ("Fact_Reviews.order_id", "Fact_Orders.order_id", True),
-        ("Fact_Forecast.month_date", "Dim_Date.date_key", True),
+        ("Fact_Orders.purchase_date", "Dim_Date.date_key"),
+        ("Fact_Orders.customer_id", "Dim_Customer.customer_id"),
+        ("Fact_Order_Items.order_id", "Fact_Orders.order_id"),
+        ("Fact_Order_Items.product_id", "Dim_Product.product_id"),
+        ("Fact_Order_Items.seller_id", "Dim_Seller.seller_id"),
+        ("Fact_Payments.order_id", "Fact_Orders.order_id"),
+        ("Fact_Payments.payment_type", "Dim_Payment_Type.payment_type"),
+        ("Fact_Reviews.order_id", "Fact_Orders.order_id"),
     ]
     rel_lines = []
-    for frm, to, active in rels:
+    for frm, to in rels:
         rel_lines.append(f"relationship {det_uuid('rel:' + frm + '->' + to)}")
-        if not active:
-            rel_lines.append("\tisActive: false")
         rel_lines.append(f"\tfromColumn: {frm}")
         rel_lines.append(f"\ttoColumn: {to}")
         rel_lines.append("")
@@ -277,68 +491,51 @@ def build_semantic_model() -> None:
         tables_dir / "Dim_Date.tmdl",
         table_tmdl(
             "Dim_Date",
-            "Dim_Date.csv",
             [
-                {"name": "date_key", "dtype": "dateTime", "m_type": "type date", "key": True, "fmt": "Short Date"},
-                {"name": "year", "dtype": "int64", "m_type": "Int64.Type"},
-                {"name": "quarter", "dtype": "int64", "m_type": "Int64.Type", "hidden": True},
-                {"name": "quarter_label", "dtype": "string", "m_type": "type text"},
-                {"name": "month", "dtype": "int64", "m_type": "Int64.Type", "hidden": True},
-                {"name": "month_name_fr", "dtype": "string", "m_type": "type text", "sort_by": "month"},
-                {"name": "month_short_fr", "dtype": "string", "m_type": "type text", "sort_by": "month"},
-                {"name": "year_month", "dtype": "string", "m_type": "type text", "sort_by": "year_month_sort"},
-                {"name": "year_month_sort", "dtype": "int64", "m_type": "Int64.Type", "hidden": True},
-                {"name": "day", "dtype": "int64", "m_type": "Int64.Type", "hidden": True},
-                {"name": "day_of_week", "dtype": "int64", "m_type": "Int64.Type", "hidden": True},
-                {"name": "day_name_fr", "dtype": "string", "m_type": "type text", "sort_by": "day_of_week"},
-                {"name": "is_weekend", "dtype": "int64", "m_type": "Int64.Type", "hidden": True},
-                {"name": "is_complete_month_olist", "dtype": "int64", "m_type": "Int64.Type"},
+                {"name": "date_key", "dtype": "dateTime", "key": True, "fmt": "Short Date"},
+                {"name": "year", "dtype": "int64"},
+                {"name": "quarter", "dtype": "string"},
+                {"name": "month", "dtype": "int64", "hidden": True},
+                {"name": "month_name", "dtype": "string", "sort_by": "month"},
+                {"name": "year_month", "dtype": "string", "sort_by": "year_month_sort"},
+                {"name": "year_month_sort", "dtype": "int64", "hidden": True},
+                {"name": "day_of_week", "dtype": "int64", "hidden": True},
+                {"name": "is_weekend", "dtype": "int64", "hidden": True},
+                {"name": "is_complete_month", "dtype": "int64"},
             ],
             data_category="Time",
             extra_blocks=(
                 "\thierarchy 'Calendrier'\n\n"
                 "\t\tlevel Annee\n\t\t\tcolumn: year\n\n"
-                "\t\tlevel Trimestre\n\t\t\tcolumn: quarter_label\n\n"
+                "\t\tlevel Trimestre\n\t\t\tcolumn: quarter\n\n"
                 "\t\tlevel Mois\n\t\t\tcolumn: year_month"
             ),
-        ),
-    )
-    write_text(
-        tables_dir / "Dim_Geography.tmdl",
-        table_tmdl(
-            "Dim_Geography",
-            "Dim_Geography.csv",
-            [
-                {"name": "zip_code_prefix", "dtype": "string", "m_type": "type text", "key": True},
-                {"name": "latitude", "dtype": "double", "m_type": "type number"},
-                {"name": "longitude", "dtype": "double", "m_type": "type number"},
-                {"name": "city", "dtype": "string", "m_type": "type text"},
-                {"name": "state", "dtype": "string", "m_type": "type text"},
-                {"name": "state_name", "dtype": "string", "m_type": "type text"},
-                {"name": "macro_region", "dtype": "string", "m_type": "type text"},
-            ],
         ),
     )
     write_text(
         tables_dir / "Dim_Customer.tmdl",
         table_tmdl(
             "Dim_Customer",
-            "Dim_Customer.csv",
             [
-                {"name": "customer_id", "dtype": "string", "m_type": "type text", "key": True, "hidden": True},
-                {"name": "customer_unique_id", "dtype": "string", "m_type": "type text"},
-                {"name": "zip_code_prefix", "dtype": "string", "m_type": "type text", "hidden": True},
-                {"name": "customer_city", "dtype": "string", "m_type": "type text"},
-                {"name": "customer_state", "dtype": "string", "m_type": "type text"},
-                {"name": "customer_state_name", "dtype": "string", "m_type": "type text"},
-                {"name": "customer_macro_region", "dtype": "string", "m_type": "type text"},
-                {"name": "rfm_recency_days", "dtype": "int64", "m_type": "Int64.Type"},
-                {"name": "rfm_frequency", "dtype": "int64", "m_type": "Int64.Type"},
-                {"name": "rfm_monetary", "dtype": "double", "m_type": "type number"},
-                {"name": "rfm_r_score", "dtype": "int64", "m_type": "Int64.Type"},
-                {"name": "rfm_f_score", "dtype": "int64", "m_type": "Int64.Type"},
-                {"name": "rfm_m_score", "dtype": "int64", "m_type": "Int64.Type"},
-                {"name": "rfm_segment", "dtype": "string", "m_type": "type text"},
+                {"name": "customer_id", "dtype": "string", "key": True, "hidden": True},
+                {"name": "customer_unique_id", "dtype": "string"},
+                {"name": "zip_code_prefix", "dtype": "string"},
+                {"name": "customer_city", "dtype": "string"},
+                {"name": "customer_state", "dtype": "string"},
+                {"name": "macro_region", "dtype": "string"},
+            ],
+        ),
+    )
+    write_text(
+        tables_dir / "Dim_Seller.tmdl",
+        table_tmdl(
+            "Dim_Seller",
+            [
+                {"name": "seller_id", "dtype": "string", "key": True},
+                {"name": "zip_code_prefix", "dtype": "string"},
+                {"name": "seller_city", "dtype": "string"},
+                {"name": "seller_state", "dtype": "string"},
+                {"name": "macro_region", "dtype": "string"},
             ],
         ),
     )
@@ -346,40 +543,16 @@ def build_semantic_model() -> None:
         tables_dir / "Dim_Product.tmdl",
         table_tmdl(
             "Dim_Product",
-            "Dim_Product.csv",
             [
-                {"name": "product_id", "dtype": "string", "m_type": "type text", "key": True, "hidden": True},
-                {"name": "category_pt", "dtype": "string", "m_type": "type text"},
-                {"name": "category_en", "dtype": "string", "m_type": "type text"},
-                {"name": "macro_category_fr", "dtype": "string", "m_type": "type text"},
-                {"name": "product_name_length", "dtype": "int64", "m_type": "Int64.Type"},
-                {"name": "product_description_length", "dtype": "int64", "m_type": "Int64.Type"},
-                {"name": "product_photos_qty", "dtype": "int64", "m_type": "Int64.Type"},
-                {"name": "product_weight_g", "dtype": "double", "m_type": "type number"},
-                {"name": "product_length_cm", "dtype": "double", "m_type": "type number"},
-                {"name": "product_height_cm", "dtype": "double", "m_type": "type number"},
-                {"name": "product_width_cm", "dtype": "double", "m_type": "type number"},
-                {"name": "product_volume_cm3", "dtype": "double", "m_type": "type number"},
-            ],
-            extra_blocks=(
-                "\thierarchy 'Categorie Produit'\n\n"
-                "\t\tlevel 'Macro Categorie'\n\t\t\tcolumn: macro_category_fr\n\n"
-                "\t\tlevel Categorie\n\t\t\tcolumn: category_en"
-            ),
-        ),
-    )
-    write_text(
-        tables_dir / "Dim_Seller.tmdl",
-        table_tmdl(
-            "Dim_Seller",
-            "Dim_Seller.csv",
-            [
-                {"name": "seller_id", "dtype": "string", "m_type": "type text", "key": True},
-                {"name": "zip_code_prefix", "dtype": "string", "m_type": "type text", "hidden": True},
-                {"name": "seller_city", "dtype": "string", "m_type": "type text"},
-                {"name": "seller_state", "dtype": "string", "m_type": "type text"},
-                {"name": "seller_state_name", "dtype": "string", "m_type": "type text"},
-                {"name": "seller_macro_region", "dtype": "string", "m_type": "type text"},
+                {"name": "product_id", "dtype": "string", "key": True, "hidden": True},
+                {"name": "category_pt", "dtype": "string"},
+                {"name": "category_en", "dtype": "string"},
+                {"name": "product_photos_qty", "dtype": "int64"},
+                {"name": "product_weight_g", "dtype": "double"},
+                {"name": "product_length_cm", "dtype": "double"},
+                {"name": "product_height_cm", "dtype": "double"},
+                {"name": "product_width_cm", "dtype": "double"},
+                {"name": "product_volume_cm3", "dtype": "double"},
             ],
         ),
     )
@@ -387,11 +560,9 @@ def build_semantic_model() -> None:
         tables_dir / "Dim_Payment_Type.tmdl",
         table_tmdl(
             "Dim_Payment_Type",
-            "Dim_Payment_Type.csv",
             [
-                {"name": "payment_type", "dtype": "string", "m_type": "type text", "key": True, "hidden": True},
-                {"name": "payment_label_fr", "dtype": "string", "m_type": "type text"},
-                {"name": "payment_label_en", "dtype": "string", "m_type": "type text"},
+                {"name": "payment_type", "dtype": "string", "key": True, "hidden": True},
+                {"name": "payment_label_fr", "dtype": "string"},
             ],
         ),
     )
@@ -399,26 +570,21 @@ def build_semantic_model() -> None:
         tables_dir / "Fact_Orders.tmdl",
         table_tmdl(
             "Fact_Orders",
-            "Fact_Orders.csv",
             [
-                {"name": "order_id", "dtype": "string", "m_type": "type text", "key": True},
-                {"name": "customer_id", "dtype": "string", "m_type": "type text", "hidden": True},
-                {"name": "order_status", "dtype": "string", "m_type": "type text"},
-                {"name": "purchase_date", "dtype": "dateTime", "m_type": "type date", "hidden": True},
-                {"name": "purchase_timestamp", "dtype": "dateTime", "m_type": "type datetime", "hidden": True},
-                {"name": "approved_date", "dtype": "dateTime", "m_type": "type date", "hidden": True},
-                {"name": "carrier_date", "dtype": "dateTime", "m_type": "type date", "hidden": True},
-                {"name": "delivered_date", "dtype": "dateTime", "m_type": "type date", "hidden": True},
-                {"name": "estimated_date", "dtype": "dateTime", "m_type": "type date", "hidden": True},
-                {"name": "order_year_month", "dtype": "string", "m_type": "type text"},
-                {"name": "approval_hours", "dtype": "double", "m_type": "type number"},
-                {"name": "carrier_handoff_days", "dtype": "double", "m_type": "type number"},
-                {"name": "delivery_days", "dtype": "double", "m_type": "type number"},
-                {"name": "estimated_days", "dtype": "double", "m_type": "type number"},
-                {"name": "delay_days", "dtype": "int64", "m_type": "Int64.Type"},
-                {"name": "is_delivered", "dtype": "int64", "m_type": "Int64.Type", "hidden": True},
-                {"name": "is_late", "dtype": "int64", "m_type": "Int64.Type", "hidden": True},
-                {"name": "delay_bucket", "dtype": "string", "m_type": "type text"},
+                {"name": "order_id", "dtype": "string", "key": True},
+                {"name": "customer_id", "dtype": "string", "hidden": True},
+                {"name": "order_status", "dtype": "string"},
+                {"name": "purchase_timestamp", "dtype": "dateTime", "hidden": True},
+                {"name": "purchase_date", "dtype": "dateTime", "hidden": True},
+                {"name": "delivered_date", "dtype": "dateTime", "hidden": True},
+                {"name": "estimated_date", "dtype": "dateTime", "hidden": True},
+                {"name": "is_delivered_with_date", "dtype": "int64", "hidden": True},
+                {"name": "delivery_days", "dtype": "double"},
+                {"name": "estimated_days", "dtype": "double"},
+                {"name": "delay_days", "dtype": "int64"},
+                {"name": "is_late", "dtype": "int64", "hidden": True},
+                {"name": "delay_bucket", "dtype": "string", "sort_by": "delay_bucket_sort"},
+                {"name": "delay_bucket_sort", "dtype": "int64", "hidden": True},
             ],
         ),
     )
@@ -426,19 +592,14 @@ def build_semantic_model() -> None:
         tables_dir / "Fact_Order_Items.tmdl",
         table_tmdl(
             "Fact_Order_Items",
-            "Fact_Order_Items.csv",
             [
-                {"name": "order_id", "dtype": "string", "m_type": "type text", "hidden": True},
-                {"name": "order_item_id", "dtype": "int64", "m_type": "Int64.Type", "hidden": True},
-                {"name": "product_id", "dtype": "string", "m_type": "type text", "hidden": True},
-                {"name": "seller_id", "dtype": "string", "m_type": "type text", "hidden": True},
-                {"name": "customer_id", "dtype": "string", "m_type": "type text", "hidden": True},
-                {"name": "purchase_date", "dtype": "dateTime", "m_type": "type date", "hidden": True},
-                {"name": "order_status", "dtype": "string", "m_type": "type text", "hidden": True},
-                {"name": "shipping_limit_date", "dtype": "dateTime", "m_type": "type date", "hidden": True},
-                {"name": "price", "dtype": "double", "m_type": "type number"},
-                {"name": "freight_value", "dtype": "double", "m_type": "type number"},
-                {"name": "item_total", "dtype": "double", "m_type": "type number"},
+                {"name": "order_id", "dtype": "string", "hidden": True},
+                {"name": "order_item_id", "dtype": "int64", "hidden": True},
+                {"name": "product_id", "dtype": "string", "hidden": True},
+                {"name": "seller_id", "dtype": "string", "hidden": True},
+                {"name": "price", "dtype": "double"},
+                {"name": "freight_value", "dtype": "double"},
+                {"name": "item_total", "dtype": "double"},
             ],
         ),
     )
@@ -446,16 +607,12 @@ def build_semantic_model() -> None:
         tables_dir / "Fact_Payments.tmdl",
         table_tmdl(
             "Fact_Payments",
-            "Fact_Payments.csv",
             [
-                {"name": "order_id", "dtype": "string", "m_type": "type text", "hidden": True},
-                {"name": "payment_sequential", "dtype": "int64", "m_type": "Int64.Type", "hidden": True},
-                {"name": "customer_id", "dtype": "string", "m_type": "type text", "hidden": True},
-                {"name": "purchase_date", "dtype": "dateTime", "m_type": "type date", "hidden": True},
-                {"name": "order_status", "dtype": "string", "m_type": "type text", "hidden": True},
-                {"name": "payment_type", "dtype": "string", "m_type": "type text", "hidden": True},
-                {"name": "payment_installments", "dtype": "int64", "m_type": "Int64.Type"},
-                {"name": "payment_value", "dtype": "double", "m_type": "type number"},
+                {"name": "order_id", "dtype": "string", "hidden": True},
+                {"name": "payment_sequential", "dtype": "int64", "hidden": True},
+                {"name": "payment_type", "dtype": "string", "hidden": True},
+                {"name": "payment_installments", "dtype": "int64"},
+                {"name": "payment_value", "dtype": "double"},
             ],
         ),
     )
@@ -463,43 +620,13 @@ def build_semantic_model() -> None:
         tables_dir / "Fact_Reviews.tmdl",
         table_tmdl(
             "Fact_Reviews",
-            "Fact_Reviews.csv",
             [
-                {"name": "review_id", "dtype": "string", "m_type": "type text", "hidden": True},
-                {"name": "order_id", "dtype": "string", "m_type": "type text", "hidden": True},
-                {"name": "customer_id", "dtype": "string", "m_type": "type text", "hidden": True},
-                {"name": "purchase_date", "dtype": "dateTime", "m_type": "type date", "hidden": True},
-                {"name": "order_status", "dtype": "string", "m_type": "type text", "hidden": True},
-                {"name": "review_score", "dtype": "int64", "m_type": "Int64.Type"},
-                {"name": "has_comment_title", "dtype": "int64", "m_type": "Int64.Type"},
-                {"name": "has_comment_message", "dtype": "int64", "m_type": "Int64.Type"},
-                {"name": "comment_length", "dtype": "int64", "m_type": "Int64.Type"},
-                {"name": "review_creation_date", "dtype": "dateTime", "m_type": "type date"},
-                {"name": "review_answer_date", "dtype": "dateTime", "m_type": "type date"},
-                {"name": "response_days", "dtype": "double", "m_type": "type number"},
-            ],
-        ),
-    )
-    write_text(
-        tables_dir / "Fact_Forecast.tmdl",
-        table_tmdl(
-            "Fact_Forecast",
-            "Fact_Forecast.csv",
-            [
-                {"name": "month_date", "dtype": "dateTime", "m_type": "type date", "hidden": True},
-                {"name": "year_month", "dtype": "string", "m_type": "type text"},
-                {"name": "model_name", "dtype": "string", "m_type": "type text"},
-                {"name": "series_type", "dtype": "string", "m_type": "type text"},
-                {"name": "value", "dtype": "double", "m_type": "type number"},
-                {"name": "lower_80", "dtype": "double", "m_type": "type number"},
-                {"name": "upper_80", "dtype": "double", "m_type": "type number"},
-                {"name": "lower_95", "dtype": "double", "m_type": "type number"},
-                {"name": "upper_95", "dtype": "double", "m_type": "type number"},
-                {"name": "wape_val", "dtype": "double", "m_type": "type number"},
-                {"name": "wape_test", "dtype": "double", "m_type": "type number"},
-                {"name": "mape_test", "dtype": "double", "m_type": "type number"},
-                {"name": "is_selected", "dtype": "int64", "m_type": "Int64.Type"},
-                {"name": "ensemble_weight", "dtype": "double", "m_type": "type number"},
+                {"name": "review_id", "dtype": "string", "hidden": True},
+                {"name": "order_id", "dtype": "string", "hidden": True},
+                {"name": "review_score", "dtype": "int64"},
+                {"name": "has_comment", "dtype": "int64"},
+                {"name": "review_date", "dtype": "dateTime"},
+                {"name": "answer_date", "dtype": "dateTime"},
             ],
         ),
     )
@@ -522,9 +649,6 @@ def field_msr(prop: str, entity: str = "_Measures") -> dict:
     }
 
 
-VISUAL_SCHEMA = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json"
-
-
 def vis_container(
     name: str,
     x: int,
@@ -536,15 +660,12 @@ def vis_container(
     vtype: str,
     query_state: dict,
     title: str | None = None,
-    objects: dict | None = None,
 ) -> dict:
     visual_obj: dict = {
         "visualType": vtype,
         "query": {"queryState": query_state},
         "drillFilterOtherVisuals": True,
     }
-    if objects:
-        visual_obj["objects"] = objects
     if title:
         visual_obj["visualContainerObjects"] = {
             "title": [
@@ -572,37 +693,13 @@ def kpi_card(
     tab: int,
     measure_name: str,
     label: str,
-    w: int = 230,
+    w: int = 296,
     h: int = 104,
-    color_measure: str | None = None,
 ) -> dict:
-    objs = None
-    if color_measure:
-        objs = {
-            "labels": [
-                {
-                    "properties": {
-                        "color": {
-                            "solid": {
-                                "color": {
-                                    "expr": {
-                                        "Measure": {
-                                            "Expression": {"SourceRef": {"Entity": "_Measures"}},
-                                            "Property": color_measure,
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            ]
-        }
     return vis_container(
         name, x, y, z, w, h, tab, "card",
         {"Values": {"projections": [field_msr(measure_name)]}},
         title=label,
-        objects=objs,
     )
 
 
@@ -624,87 +721,49 @@ def build_report() -> None:
         },
     )
 
-    # Theme based on pbi-report-design + IBCS status palette (shared styling, no clutter)
     theme_path = REP_DIR / "StaticResources" / "RegisteredResources" / "OlistTheme.json"
     write_json(
         theme_path,
         {
-            "name": "Olist Executive IBCS",
-            "dataColors": ["#0F2942", "#0E7C7B", "#D95D39", "#E09F3E", "#3B82A6", "#44C088", "#64748B", "#B56576"],
-            "background": "#F8FAFC",
-            "foreground": "#0F172A",
-            "tableAccent": "#0E7C7B",
-            "good": "#44C088",
+            "name": "Olist Simple Academic",
+            "dataColors": ["#0F4C81", "#2B7A78", "#D9534F", "#E09F3E", "#4F81BD", "#64748B", "#3A86FF", "#9B5DE5"],
+            "background": "#F5F7FA",
+            "foreground": "#1E293B",
+            "tableAccent": "#0F4C81",
+            "good": "#2B7A78",
             "neutral": "#E09F3E",
-            "bad": "#ED7373",
-            "maximum": "#0E7C7B",
-            "center": "#E2E8F0",
-            "minimum": "#D95D39",
+            "bad": "#D9534F",
             "textClasses": {
-                "title": {"fontFace": "Segoe UI Semibold", "fontSize": 11, "color": "#0F2942"},
-                "header": {"fontFace": "Segoe UI Semibold", "fontSize": 10, "color": "#0F172A"},
+                "title": {"fontFace": "Segoe UI Semibold", "fontSize": 11, "color": "#0F4C81"},
+                "header": {"fontFace": "Segoe UI Semibold", "fontSize": 10, "color": "#1E293B"},
                 "label": {"fontFace": "Segoe UI", "fontSize": 9, "color": "#475569"},
-                "callout": {"fontFace": "Segoe UI Bold", "fontSize": 24, "color": "#0F2942"},
+                "callout": {"fontFace": "Segoe UI Bold", "fontSize": 22, "color": "#0F4C81"},
             },
             "visualStyles": {
                 "*": {
                     "*": {
                         "background": [{"show": True, "color": {"solid": {"color": "#FFFFFF"}}, "transparency": 0}],
-                        "border": [{"show": True, "color": {"solid": {"color": "#CBD5E1"}}, "radius": 8, "width": 1}],
+                        "border": [{"show": True, "color": {"solid": {"color": "#D6DEE8"}}, "radius": 6, "width": 1}],
                         "dropShadow": [{"show": False}],
-                        "title": [{"show": True, "fontColor": {"solid": {"color": "#0F2942"}}, "fontSize": 11, "fontFamily": "Segoe UI Semibold", "alignment": "left"}],
+                        "title": [{"show": True, "fontColor": {"solid": {"color": "#0F4C81"}}, "fontSize": 11, "fontFamily": "Segoe UI Semibold", "alignment": "left"}],
                     }
                 },
                 "card": {
                     "*": {
                         "categoryLabels": [{"show": False}],
-                        "labels": [{"fontSize": 22, "fontFamily": "Segoe UI Bold", "color": {"solid": {"color": "#0F2942"}}}],
+                        "labels": [{"fontSize": 22, "fontFamily": "Segoe UI Bold", "color": {"solid": {"color": "#0F4C81"}}}],
                     }
                 },
                 "slicer": {
                     "*": {
-                        "header": [{"show": True, "fontColor": {"solid": {"color": "#0F2942"}}, "textSize": 9}],
+                        "header": [{"show": True, "fontColor": {"solid": {"color": "#0F4C81"}}, "textSize": 9}],
                         "items": [{"fontColor": {"solid": {"color": "#1E293B"}}, "textSize": 9}],
-                    }
-                },
-                "clusteredBarChart": {
-                    "*": {
-                        "categoryAxis": [{"showAxisTitle": False, "fontSize": 9, "labelColor": {"solid": {"color": "#334155"}}}],
-                        "valueAxis": [{"showAxisTitle": False, "gridlineShow": True, "gridlineColor": {"solid": {"color": "#E2E8F0"}}}],
-                        "labels": [{"show": True, "fontSize": 8, "color": {"solid": {"color": "#0F2942"}}}],
-                    }
-                },
-                "clusteredColumnChart": {
-                    "*": {
-                        "categoryAxis": [{"showAxisTitle": False, "fontSize": 9, "labelColor": {"solid": {"color": "#334155"}}}],
-                        "valueAxis": [{"showAxisTitle": False, "gridlineShow": True, "gridlineColor": {"solid": {"color": "#E2E8F0"}}}],
-                        "labels": [{"show": True, "fontSize": 8, "color": {"solid": {"color": "#0F2942"}}}],
-                    }
-                },
-                "lineChart": {
-                    "*": {
-                        "categoryAxis": [{"showAxisTitle": False, "fontSize": 9}],
-                        "valueAxis": [{"showAxisTitle": False, "gridlineShow": True, "gridlineColor": {"solid": {"color": "#E2E8F0"}}}],
-                        "legend": [{"show": True, "position": "Top"}],
-                    }
-                },
-                "lineClusteredColumnComboChart": {
-                    "*": {
-                        "categoryAxis": [{"showAxisTitle": False, "fontSize": 9}],
-                        "valueAxis": [{"showAxisTitle": False, "gridlineShow": True, "gridlineColor": {"solid": {"color": "#E2E8F0"}}}],
-                        "legend": [{"show": True, "position": "Top"}],
-                    }
-                },
-                "donutChart": {
-                    "*": {
-                        "legend": [{"show": True, "position": "Right"}],
-                        "labels": [{"show": True, "labelStyle": "Data value, percent of total"}],
                     }
                 },
                 "tableEx": {
                     "*": {
                         "grid": [{"gridHorizontal": True, "gridHorizontalColor": {"solid": {"color": "#E2E8F0"}}, "rowPadding": 4}],
-                        "columnHeaders": [{"fontColor": {"solid": {"color": "#FFFFFF"}}, "backColor": {"solid": {"color": "#0F2942"}}, "fontSize": 9}],
+                        "columnHeaders": [{"fontColor": {"solid": {"color": "#FFFFFF"}}, "backColor": {"solid": {"color": "#0F4C81"}}, "fontSize": 9}],
                     }
                 },
             },
@@ -743,26 +802,24 @@ def build_report() -> None:
     pages_spec = [
         (
             "pg01Executive",
-            "Vue Executive",
+            "Vue d'ensemble",
             [
                 vis_container("v01SlicerYear", 24, 16, 500, 180, 56, 0, "slicer", {"Values": {"projections": [field_col("Dim_Date", "year")]}}, title="Annee"),
-                vis_container("v02SlicerRegion", 216, 16, 501, 220, 56, 1, "slicer", {"Values": {"projections": [field_col("Dim_Customer", "customer_macro_region")]}}, title="Region"),
-                kpi_card("v03KpiRevenue", 24, 86, 1000, 2, "Total Revenue", "CA livre (BRL)", 236, 104),
-                kpi_card("v04KpiOrders", 272, 86, 1001, 3, "Total Orders", "Commandes livrees", 236, 104),
-                kpi_card("v05KpiCustomers", 520, 86, 1002, 4, "Unique Customers", "Clients uniques", 236, 104),
-                kpi_card("v06KpiAov", 768, 86, 1003, 5, "Average Order Value", "Panier moyen (BRL)", 236, 104),
-                kpi_card("v07KpiReview", 1016, 86, 1004, 6, "Avg Review Score", "Note moyenne / 5", 240, 104, color_measure="Review Score Color"),
+                vis_container("v02SlicerRegion", 216, 16, 501, 220, 56, 1, "slicer", {"Values": {"projections": [field_col("Dim_Customer", "macro_region")]}}, title="Region"),
+                kpi_card("v03KpiRevenue", 24, 86, 1000, 2, "Total Revenue", "CA livre (BRL)"),
+                kpi_card("v04KpiOrders", 336, 86, 1001, 3, "Total Orders", "Commandes livrees"),
+                kpi_card("v05KpiAov", 648, 86, 1002, 4, "Average Order Value", "Panier moyen (BRL)"),
+                kpi_card("v06KpiCancel", 960, 86, 1003, 5, "Cancellation Rate %", "Taux annulation"),
                 vis_container(
-                    "v08LineMonthlyGmv", 24, 206, 2000, 748, 244, 7, "lineClusteredColumnComboChart",
+                    "v07LineMonthlyGmv", 24, 206, 2000, 748, 244, 6, "lineChart",
                     {
                         "Category": {"projections": [field_col("Dim_Date", "year_month")]},
-                        "ColumnY": {"projections": [field_msr("Total Revenue")]},
-                        "LineY": {"projections": [field_msr("Revenue 3M Moving Avg")]},
+                        "Y": {"projections": [field_msr("Total Revenue")]},
                     },
-                    title="CA mensuel livre et moyenne mobile 3 mois",
+                    title="Evolution mensuelle du chiffre d'affaires livre",
                 ),
                 vis_container(
-                    "v09DonutPayments", 788, 206, 2001, 468, 244, 8, "donutChart",
+                    "v08DonutPayments", 788, 206, 2001, 468, 244, 7, "donutChart",
                     {
                         "Category": {"projections": [field_col("Dim_Payment_Type", "payment_label_fr")]},
                         "Y": {"projections": [field_msr("Total Payments Value")]},
@@ -770,15 +827,15 @@ def build_report() -> None:
                     title="Repartition des paiements par mode",
                 ),
                 vis_container(
-                    "v10BarMacroCat", 24, 464, 2002, 608, 236, 9, "clusteredBarChart",
+                    "v09BarRegion", 24, 464, 2002, 608, 236, 8, "clusteredBarChart",
                     {
-                        "Category": {"projections": [field_col("Dim_Product", "macro_category_fr")]},
+                        "Category": {"projections": [field_col("Dim_Customer", "macro_region")]},
                         "Y": {"projections": [field_msr("Total Revenue")]},
                     },
-                    title="CA livre par macro-categorie",
+                    title="CA livre par macro-region",
                 ),
                 vis_container(
-                    "v11BarStates", 648, 464, 2003, 608, 236, 10, "clusteredBarChart",
+                    "v10BarRegion", 648, 464, 2003, 608, 236, 9, "clusteredBarChart",
                     {
                         "Category": {"projections": [field_col("Dim_Customer", "customer_state")]},
                         "Y": {"projections": [field_msr("Total Revenue")]},
@@ -789,44 +846,45 @@ def build_report() -> None:
         ),
         (
             "pg02Customers",
-            "Clients et RFM",
+            "Clients",
             [
-                vis_container("v01SlicerSeg", 24, 16, 500, 260, 56, 0, "slicer", {"Values": {"projections": [field_col("Dim_Customer", "rfm_segment")]}}, title="Segment RFM"),
-                kpi_card("v02KpiUniq", 24, 86, 1000, 1, "Unique Customers", "Clients uniques livres", 296, 104),
-                kpi_card("v03KpiRepeat", 336, 86, 1001, 2, "Repeat Customer Rate %", "Taux de re-achat", 296, 104),
-                kpi_card("v04KpiRevCust", 648, 86, 1002, 3, "Revenue per Customer", "CA par client (BRL)", 296, 104),
-                kpi_card("v05KpiPosRev", 960, 86, 1003, 4, "Positive Reviews %", "Part avis 4-5 etoiles", 296, 104),
+                vis_container("v01SlicerYear", 24, 16, 500, 180, 56, 0, "slicer", {"Values": {"projections": [field_col("Dim_Date", "year")]}}, title="Annee"),
+                vis_container("v02SlicerState", 216, 16, 501, 220, 56, 1, "slicer", {"Values": {"projections": [field_col("Dim_Customer", "customer_state")]}}, title="Etat"),
+                kpi_card("v03KpiCust", 24, 86, 1000, 2, "Unique Customers", "Clients uniques livres"),
+                kpi_card("v04KpiRepeat", 336, 86, 1001, 3, "Repeat Customer Rate %", "Taux clients recurrents"),
+                kpi_card("v05KpiRevCust", 648, 86, 1002, 4, "Revenue per Customer", "CA moyen par client (BRL)"),
+                kpi_card("v06KpiOrders", 960, 86, 1003, 5, "Total Orders", "Commandes livrees"),
                 vis_container(
-                    "v06BarRfmSeg", 24, 206, 2000, 608, 244, 5, "clusteredBarChart",
+                    "v07BarCustState", 24, 206, 2000, 608, 244, 6, "clusteredBarChart",
                     {
-                        "Category": {"projections": [field_col("Dim_Customer", "rfm_segment")]},
+                        "Category": {"projections": [field_col("Dim_Customer", "customer_state")]},
                         "Y": {"projections": [field_msr("Unique Customers")]},
                     },
-                    title="Clients uniques par segment RFM",
+                    title="Clients uniques par Etat",
                 ),
                 vis_container(
-                    "v07ColRevBySeg", 648, 206, 2001, 608, 244, 6, "clusteredColumnChart",
+                    "v08DonutRegion", 648, 206, 2001, 608, 244, 7, "donutChart",
                     {
-                        "Category": {"projections": [field_col("Dim_Customer", "rfm_segment")]},
-                        "Y": {"projections": [field_msr("Total Revenue")]},
+                        "Category": {"projections": [field_col("Dim_Customer", "macro_region")]},
+                        "Y": {"projections": [field_msr("Unique Customers")]},
                     },
-                    title="CA livre par segment RFM",
+                    title="Clients uniques par macro-region",
                 ),
                 vis_container(
-                    "v08TableStateCust", 24, 464, 2002, 1232, 236, 7, "tableEx",
+                    "v09TableCities", 24, 464, 2002, 1232, 236, 8, "tableEx",
                     {
                         "Values": {
                             "projections": [
-                                field_col("Dim_Customer", "customer_state_name"),
-                                field_col("Dim_Customer", "customer_macro_region"),
+                                field_col("Dim_Customer", "customer_city"),
+                                field_col("Dim_Customer", "customer_state"),
+                                field_col("Dim_Customer", "macro_region"),
                                 field_msr("Unique Customers"),
+                                field_msr("Total Orders"),
                                 field_msr("Total Revenue"),
-                                field_msr("Revenue per Customer"),
-                                field_msr("Avg Review Score"),
                             ]
                         }
                     },
-                    title="Detail clientele par Etat",
+                    title="Detail clientele par ville",
                 ),
             ],
         ),
@@ -834,125 +892,94 @@ def build_report() -> None:
             "pg03ProductsSellers",
             "Produits et Vendeurs",
             [
-                vis_container("v01SlicerCat", 24, 16, 500, 260, 56, 0, "slicer", {"Values": {"projections": [field_col("Dim_Product", "macro_category_fr")]}}, title="Macro-categorie"),
-                kpi_card("v02KpiProd", 24, 86, 1000, 1, "Active Products", "Produits vendus", 296, 104),
-                kpi_card("v03KpiSell", 336, 86, 1001, 2, "Active Sellers", "Vendeurs actifs", 296, 104),
-                kpi_card("v04KpiItems", 648, 86, 1002, 3, "Total Items Sold", "Articles livres", 296, 104),
-                kpi_card("v05KpiFreightPct", 960, 86, 1003, 4, "Freight Share %", "Part du fret (%)", 296, 104),
+                vis_container("v01SlicerYear", 24, 16, 500, 180, 56, 0, "slicer", {"Values": {"projections": [field_col("Dim_Date", "year")]}}, title="Annee"),
+                vis_container("v02SlicerCat", 216, 16, 501, 260, 56, 1, "slicer", {"Values": {"projections": [field_col("Dim_Product", "category_en")]}}, title="Categorie"),
+                kpi_card("v03KpiItems", 24, 86, 1000, 2, "Total Items Sold", "Articles vendus"),
+                kpi_card("v04KpiSellers", 336, 86, 1001, 3, "Active Sellers", "Vendeurs actifs"),
+                kpi_card("v05KpiRev", 648, 86, 1002, 4, "Total Revenue", "CA livre (BRL)"),
+                kpi_card("v06KpiFreight", 960, 86, 1003, 5, "Total Freight", "Cout total fret (BRL)"),
                 vis_container(
-                    "v06BarTopCat", 24, 206, 2000, 608, 244, 5, "clusteredBarChart",
+                    "v07BarTopCat", 24, 206, 2000, 608, 244, 6, "clusteredBarChart",
                     {
                         "Category": {"projections": [field_col("Dim_Product", "category_en")]},
                         "Y": {"projections": [field_msr("Total Revenue")]},
                     },
-                    title="Top categories par CA livre",
+                    title="Top categories par chiffre d'affaires",
                 ),
                 vis_container(
-                    "v07BarSellerReg", 648, 206, 2001, 608, 244, 6, "clusteredColumnChart",
+                    "v08ColSellerState", 648, 206, 2001, 608, 244, 7, "clusteredColumnChart",
                     {
                         "Category": {"projections": [field_col("Dim_Seller", "seller_state")]},
                         "Y": {"projections": [field_msr("Total Revenue")]},
                     },
-                    title="CA genere par Etat vendeur",
+                    title="CA par Etat vendeur",
                 ),
                 vis_container(
-                    "v08TableTopSellers", 24, 464, 2002, 1232, 236, 7, "tableEx",
+                    "v09TableSellers", 24, 464, 2002, 1232, 236, 8, "tableEx",
                     {
                         "Values": {
                             "projections": [
                                 field_col("Dim_Seller", "seller_id"),
                                 field_col("Dim_Seller", "seller_city"),
                                 field_col("Dim_Seller", "seller_state"),
-                                field_msr("Total Revenue"),
                                 field_msr("Total Items Sold"),
+                                field_msr("Total Revenue"),
                                 field_msr("Total Freight"),
-                                field_msr("Avg Review Score"),
                             ]
                         }
                     },
-                    title="Classement des vendeurs",
+                    title="Performance des vendeurs",
                 ),
             ],
         ),
         (
             "pg04Logistics",
-            "Logistique et Delais",
+            "Logistique et Avis",
             [
-                vis_container("v01SlicerRegion", 24, 16, 500, 240, 56, 0, "slicer", {"Values": {"projections": [field_col("Dim_Customer", "customer_macro_region")]}}, title="Region"),
-                kpi_card("v02KpiDeliv", 24, 86, 1000, 1, "Avg Delivery Days", "Delai reel moyen (j)", 236, 104),
-                kpi_card("v03KpiEst", 272, 86, 1001, 2, "Avg Estimated Days", "Delai estime (j)", 236, 104),
-                kpi_card("v04KpiLateRate", 520, 86, 1002, 3, "Late Delivery Rate %", "Taux de retard", 236, 104, color_measure="Late Rate Color"),
-                kpi_card("v05KpiDelayLate", 768, 86, 1003, 4, "Avg Delay When Late", "Retard moyen (j)", 236, 104),
-                kpi_card("v06KpiDetract", 1016, 86, 1004, 5, "Detractor Reviews %", "Avis 1-2 etoiles", 240, 104),
+                vis_container("v01SlicerYear", 24, 16, 500, 180, 56, 0, "slicer", {"Values": {"projections": [field_col("Dim_Date", "year")]}}, title="Annee"),
+                vis_container("v02SlicerRegion", 216, 16, 501, 220, 56, 1, "slicer", {"Values": {"projections": [field_col("Dim_Customer", "macro_region")]}}, title="Region"),
+                kpi_card("v03KpiDeliv", 24, 86, 1000, 2, "Avg Delivery Days", "Delai moyen (jours)"),
+                kpi_card("v04KpiLate", 336, 86, 1001, 3, "Late Delivery Rate %", "Taux de retard"),
+                kpi_card("v05KpiFreight", 648, 86, 1002, 4, "Total Freight", "Cout total fret (BRL)"),
+                kpi_card("v06KpiScore", 960, 86, 1003, 5, "Avg Review Score", "Note moyenne / 5"),
                 vis_container(
-                    "v07LineLateTrend", 24, 206, 2000, 608, 244, 6, "lineChart",
-                    {
-                        "Category": {"projections": [field_col("Dim_Date", "year_month")]},
-                        "Y": {"projections": [field_msr("Late Delivery Rate %")]},
-                    },
-                    title="Evolution mensuelle du taux de retard",
-                ),
-                vis_container(
-                    "v08ComboDelayReview", 648, 206, 2001, 608, 244, 7, "lineClusteredColumnComboChart",
+                    "v07ColDelayReview", 24, 206, 2000, 608, 244, 6, "clusteredColumnChart",
                     {
                         "Category": {"projections": [field_col("Fact_Orders", "delay_bucket")]},
-                        "ColumnY": {"projections": [field_msr("Total Orders")]},
-                        "LineY": {"projections": [field_msr("Avg Review Score")]},
+                        "Y": {"projections": [field_msr("Avg Review Score")]},
                     },
-                    title="Impact des retards sur la note moyenne",
+                    title="Note moyenne selon le delai de livraison",
                 ),
                 vis_container(
-                    "v09TableStateLog", 24, 464, 2002, 1232, 236, 8, "tableEx",
+                    "v08BarLateState", 648, 206, 2001, 608, 244, 7, "clusteredBarChart",
+                    {
+                        "Category": {"projections": [field_col("Dim_Customer", "customer_state")]},
+                        "Y": {"projections": [field_msr("Late Delivery Rate %")]},
+                    },
+                    title="Taux de retard par Etat",
+                ),
+                vis_container(
+                    "v09BarDeliveryState", 24, 464, 2002, 608, 236, 8, "clusteredBarChart",
+                    {
+                        "Category": {"projections": [field_col("Dim_Customer", "customer_state")]},
+                        "Y": {"projections": [field_msr("Avg Delivery Days")]},
+                    },
+                    title="Delai moyen de livraison par Etat (jours)",
+                ),
+                vis_container(
+                    "v10TableStateLog", 648, 464, 2003, 608, 236, 9, "tableEx",
                     {
                         "Values": {
                             "projections": [
-                                field_col("Dim_Customer", "customer_state_name"),
-                                field_col("Dim_Customer", "customer_macro_region"),
+                                field_col("Dim_Customer", "customer_state"),
                                 field_msr("Total Orders"),
                                 field_msr("Avg Delivery Days"),
                                 field_msr("Late Delivery Rate %"),
-                                field_msr("Freight Share %"),
                                 field_msr("Avg Review Score"),
                             ]
                         }
                     },
-                    title="Performance logistique par Etat",
-                ),
-            ],
-        ),
-        (
-            "pg05Forecast",
-            "Previsions 6 Mois",
-            [
-                kpi_card("v01KpiForecast", 24, 24, 1000, 0, "Forecast Revenue", "Prevision cumulee 6 mois", 394, 104),
-                kpi_card("v02KpiLow80", 434, 24, 1001, 1, "Forecast Lower 80%", "Borne basse IC 80 %", 394, 104),
-                kpi_card("v03KpiHigh80", 844, 24, 1002, 2, "Forecast Upper 80%", "Borne haute IC 80 %", 412, 104),
-                vis_container(
-                    "v04LineForecast", 24, 148, 2000, 1232, 340, 3, "lineChart",
-                    {
-                        "Category": {"projections": [field_col("Fact_Forecast", "year_month")]},
-                        "Series": {"projections": [field_col("Fact_Forecast", "model_name")]},
-                        "Y": {"projections": [{"field": {"Column": {"Expression": {"SourceRef": {"Entity": "Fact_Forecast"}}, "Property": "value"}}, "queryRef": "Fact_Forecast.value", "nativeQueryRef": "value"}]},
-                    },
-                    title="Historique reel et previsions par modele",
-                ),
-                vis_container(
-                    "v05TableForecast", 24, 504, 2001, 1232, 196, 4, "tableEx",
-                    {
-                        "Values": {
-                            "projections": [
-                                field_col("Fact_Forecast", "year_month"),
-                                field_col("Fact_Forecast", "model_name"),
-                                field_col("Fact_Forecast", "series_type"),
-                                field_col("Fact_Forecast", "value"),
-                                field_col("Fact_Forecast", "wape_val"),
-                                field_col("Fact_Forecast", "wape_test"),
-                                field_col("Fact_Forecast", "mape_test"),
-                                field_col("Fact_Forecast", "ensemble_weight"),
-                            ]
-                        }
-                    },
-                    title="Detail des previsions et erreurs validation / test",
+                    title="Synthese logistique par Etat",
                 ),
             ],
         ),
@@ -985,6 +1012,12 @@ def build_report() -> None:
 
 
 def main() -> None:
+    if (REP_DIR / "definition" / "pages").exists():
+        shutil.rmtree(REP_DIR / "definition" / "pages")
+    if (SM_DIR / "definition" / "tables").exists():
+        shutil.rmtree(SM_DIR / "definition" / "tables")
+    if PQ_DIR.exists():
+        shutil.rmtree(PQ_DIR)
     write_json(
         PBI_DIR / "Olist_BI.pbip",
         {
@@ -994,9 +1027,10 @@ def main() -> None:
             "settings": {"enableAutoRecovery": True},
         },
     )
+    write_reference_scripts()
     build_semantic_model()
     build_report()
-    print(f"Generated PBIP project at {PBI_DIR / 'Olist_BI.pbip'}")
+    print(f"Generated simplified PBIP project at {PBI_DIR / 'Olist_BI.pbip'}")
 
 
 if __name__ == "__main__":

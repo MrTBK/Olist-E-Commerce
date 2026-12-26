@@ -1,175 +1,45 @@
-PROJET POWER BI OLIST : EXPLICATION COMPLETE POUR L'EQUIPE
+PROJET POWER BI OLIST : EXPLICATION SIMPLE POUR L'EQUIPE
 Equipe : Aziz Tabakh, Wissal Jaaref, Ikbel Matmati (L3 BI, 2026-2027)
 
-Action immediate : lire les sections 1 a 4 (5 minutes), puis repeter votre
-partie de la section 5 avant la soutenance.
+1. CE QU'ON A FAIT (EN BREF)
+On a realise un projet Power BI simple qui suit exactement le cahier des charges
+(CAHIER-DES-CHARGES-DU-PROJET-POWER-BI.docx) :
+1. 9 fichiers CSV officiels Olist dans data/raw/.
+2. Nettoyage directement en Power Query M (sans script intermediaire).
+3. Modele en constellation simple : 5 dimensions, 4 faits, 8 relations 1:*.
+4. 18 mesures DAX (ventes, temporel, clients, produits/paiements, logistique/avis).
+5. 4 pages Power BI : Vue d'ensemble, Clients, Produits et Vendeurs, Logistique et Avis.
+6. Rapport LaTeX/PDF (docs/rapport.pdf) en 8 sections + bonus Power BI Service.
+7. Presentation HTML simple de 10 slides (presentation/index.html).
 
-==============================================================================
-1. CE QU'ON A FAIT (EN 30 SECONDES)
-==============================================================================
-
-On a construit une solution Business Intelligence complete sur Olist, une
-marketplace bresilienne (99 441 commandes, 2016-2018, 9 fichiers CSV officiels).
-
-Le projet couvre toute la chaine BI :
-1. Telechargement des 9 CSV officiels Olist (1 550 922 lignes brutes).
-2. Nettoyage et audit qualite (Python ETL + scripts Power Query M).
-3. Modele dimensionnel en constellation (6 dimensions + 4 faits + 1 prevision).
-4. Projet Power BI complet : powerbi/Olist_BI.pbip (45 mesures DAX, 5 pages,
-   41 visuels avec titres et theme IBCS).
-5. Verification automatique : 0 doublon PK, 0 cle etrangere orpheline,
-   0 warning DAX, 0 erreur PBIP, 0,00 BRL d'ecart entre CSV, SQLite et DAX.
-6. Rapport LaTeX/PDF (docs/rapport.pdf, 9 pages), soutenance HTML 16:9
-   (presentation/index.html) et bonus portfolio (prevision + MCP + web).
-
-==============================================================================
-2. LES CHIFFRES A CONNAITRE PAR COEUR
-==============================================================================
-
+2. CHIFFRES A CONNAITRE
 - Commandes totales : 99 441 (96 478 livrees, 625 annulees).
-- Anomalie date : 8 commandes "delivered" n'ont pas de date de livraison
-  (1 249,18 BRL). On les isole via is_delivered = 0 pour ne pas fausser les
-  delais. Donc 96 470 commandes servent aux calculs de retard.
-- CA livre (GMV) : 13 221 498,11 BRL (+141,13 % YoY janv.-aout 2018 vs 2017).
-- Pic Black Friday (nov. 2017) : 988 k BRL livres.
-- Fret livre : 2 202 965,54 BRL (14,28 % de la valeur brute).
-- Panier moyen (AOV) : 137,04 BRL HT hors fret.
-- Paiements : carte de credit 78,3 % (12,54 M / 16,01 M BRL), boleto 17,9 %.
-- Clients uniques livres : 93 358. Recurrents (>1 cmd) : 2 801 (3,00 %).
-- Delai reel moyen : 12,56 j vs 23,74 j estime (marge prudente de 11,18 j).
-- Retards : 6,77 % (6 534 commandes), retard moyen de 10,62 j.
-- Preuve cle : note moyenne = 4,31/5 (tres en avance), 4,16/5 (a l'heure),
-  3,29/5 (1-3 j retard), 2,10/5 (4-7 j), 1,68/5 (8-14 j), 1,72/5 (>14 j).
-- Note globale : 4,09/5 (99 224 avis dedoublonnes). 57,8 % a 5 etoiles,
-  11,5 % a 1 etoile.
-- Top categories : Health & Beauty (1,23 M), Watches & Gifts (1,17 M),
-  Bed Bath & Table (1,02 M).
-- Sao Paulo (SP) : 38,33 % du GMV, delai 8,8 j, retard 4,5 %.
-- Prevision 6 mois (backtest 4 mois) : Theta 10,07 % MAPE, Damped Holt
-  10,81 %, Ensemble Top-3 inverse-MAPE 13,00 %, AR1+Drift 25,72 %,
-  Seasonal Naive 44,76 %.
+- Commandes livrees sans date : 8 (isolees pour ne pas fausser les delais).
+- CA livre (hors fret) : 13 221 498,11 BRL (+141,13 % janv.-aout 2018 vs 2017).
+- Fret livre : 2 202 965,54 BRL.
+- Panier moyen : 137,04 BRL.
+- Clients uniques livres : 93 358 (3,00 % recurrents).
+- Delai moyen : 12,56 jours.
+- Taux de retard : 6,77 % (6 534 commandes).
+- Note moyenne : 4,09 / 5 (99 224 avis).
 
-==============================================================================
-3. POURQUOI ON A CHOISI UN SCHEMA EN CONSTELLATION
-==============================================================================
+3. REPARTITION POUR L'ORAL (10 SLIDES)
+- Aziz Tabakh (Slides 1, 2, 4) : domaine, 9 CSV sources, nettoyage Power Query M.
+- Wissal Jaaref (Slides 3, 5) : modele en constellation (pourquoi 4 faits ?) et 18 mesures DAX.
+- Ikbel Matmati (Slides 6, 7, 8, 9, 10) : 4 pages Power BI, resultats, impact des retards et 4 actions proposees.
 
-Question probable du jury : "Pourquoi pas un simple schema en etoile ?"
+4. QUESTIONS PROBABLES DU JURY
+- Pourquoi un schema en constellation ?
+  Une commande peut avoir plusieurs articles, plusieurs paiements et un avis.
+  Separer les faits evite de doubler le chiffre d'affaires lors des jointures.
+- Pourquoi exclure olist_geolocation_dataset.csv de Power BI ?
+  Il depasse 1 million de lignes, la ville et l'Etat existent deja dans les
+  tables clients et vendeurs, et 158 codes postaux clients y sont absents.
+- Pourquoi isoler 8 commandes livrees sans date ?
+  Elles ont le statut delivered mais aucune date de livraison; les exclure du
+  calcul de delai evite des valeurs nulles ou aberrantes.
 
-Reponse courte :
-Une commande peut avoir plusieurs articles (Fact_Order_Items), plusieurs
-paiements (Fact_Payments) et un avis (Fact_Reviews). Tout joindre dans une
-seule table de faits multiplierait les lignes et doublerait le CA.
-
-Notre solution :
-- Dim_Date (marquee Time, Auto Date/Time desactive)
-- Dim_Geography (centroide lat/lng par code postal)
-- Dim_Customer (avec score et segment RFM)
-- Dim_Product (categories PT/EN/FR + volume cm3)
-- Dim_Seller
-- Dim_Payment_Type
-- Fact_Orders (1 ligne par commande : dates, delais, retards)
-- Fact_Order_Items (1 ligne par article : prix, fret) -> source du GMV
-- Fact_Payments (1 ligne par paiement)
-- Fact_Reviews (1 ligne par avis dedoublonne)
-- Fact_Forecast (bonus : previsions mensuelles 6 mois)
-
-10 relations actives 1:* en filtrage unidirectionnel (Single). Aucun cycle.
-
-==============================================================================
-4. CE QUE L'ETL A NETTOYE (QUESTIONS DU JURY)
-==============================================================================
-
-- Geolocation : 261 831 doublons exacts supprimes, 33 points hors Bresil
-  retires, puis moyenne par code postal (1 000 163 -> 19 010 centroides).
-- Produits : 610 categories vides remplacees par "unknown", 2 fautes de
-  frappe Olist corrigees (lenght -> length), 2 traductions ajoutees
-  (pc_gamer, small_kitchen_appliances), 2 dimensions nulles mises a 0.
-- Commandes : 160 approval / 1 783 carrier / 2 965 delivered nuls conserves
-  pour les statuts non livres ; 8 commandes delivered sans date isolees.
-- Avis : 87 658 titres et 58 274 messages vides convertis en drapeaux
-  binaires has_comment_title / has_comment_message.
-- Clients : calcul RFM complet (Recence, Frequence, Montant) sur les
-  commandes livrees.
-
-==============================================================================
-5. ROLE DE CHAQUE MEMBRE ET CE QUE VOUS DITES A L'ORAL
-==============================================================================
-
-MEMBRE 1 : AZIZ TABAKH (Data Engineering & ETL)
-- Dossiers : data/raw/, data/warehouse/, src/etl_pipeline.py,
-  powerbi/power_query/.
-- Slides : 1, 2, 4, 5.
-- A dire : "Nous avons choisi Olist (9 CSV officiels, 1,55 M lignes). Notre
-  ETL nettoie 261 831 doublons geo, 33 points hors Bresil, 610 categories
-  manquantes et isole 8 commandes livrees sans date. Tout est trace dans
-  data_quality_report.json et reproductible en Power Query M."
-
-MEMBRE 2 : WISSAL JAAREF (Modelisation & DAX / Prevision)
-- Dossiers : powerbi/Olist_BI.SemanticModel/, powerbi/dax/olist_measures.dax,
-  sql/validation_queries.sql, src/validate_dw.py, src/forecasting.py.
-- Slides : 3, 6, 7, 13 (partie prevision).
-- A dire : "Pour eviter tout double comptage entre articles, paiements et
-  avis, nous utilisons un schema en constellation a 10 relations actives 1:*.
-  Dim_Date est marquee Time et Auto Date/Time est desactive. Les 45 mesures
-  DAX passent lint_dax.py avec 0 warning et correspondent au centime pres a
-  SQLite. En bonus, Theta bat l'ensemble Top-3 (10,07 % vs 13,00 % MAPE)."
-
-MEMBRE 3 : IKBEL MATMATI (Visualisation, IA & Recommandations)
-- Dossiers : powerbi/Olist_BI.Report/, dashboard/index.html,
-  presentation/index.html, docs/rapport.pdf, ai_agent/.
-- Slides : 8, 9, 10, 11, 12, 13 (partie MCP), 14.
-- A dire : "Nos 5 pages Power BI suivent un theme IBCS lisible (vert/ambre/
-  corail) avec titres explicites et segments synchronises. Le constat majeur
-  est logistique : des 1 a 3 jours de retard, la note chute de 4,16 a 3,29/5,
-  puis 1,68/5 apres 8 jours. Coté client, 97 % n'achetent qu'une fois. Nous
-  proposons 4 actions : alertes SLA, relance CRM J+30, scorecard vendeurs et
-  renegociation fret lourd."
-
-==============================================================================
-6. PLAN DES DOSSIERS (QUOI OUVRIR)
-==============================================================================
-
-- Olist_BI.pbip : powerbi/Olist_BI.pbip (projet source pour Power BI Desktop)
-- Rapport final : docs/rapport.pdf (source LaTeX : docs/rapport.tex)
-- Soutenance    : presentation/index.html (14 slides, E pour editer)
-- Guide Windows : GUIDE_WINDOWS_ET_BILAN.txt (etapes .pbip -> .pbix)
-- Dashboard web : dashboard/index.html (bonus, ouvre hors-ligne dans Chrome)
-- Donnees brutes: data/raw/ (9 CSV officiels)
-- Donnees propre: data/warehouse/ (11 CSV + olist_dw.sqlite)
-- Mesures DAX   : powerbi/dax/olist_measures.dax (45 mesures)
-- Bonus IA MCP  : ai_agent/mcp_server.py (5 outils Pydantic + SQL parametre)
-
-==============================================================================
-7. REQUIS UNIVERSITE vs BONUS
-==============================================================================
-
-EXIGE PAR L'UNIVERSITE (CAHIER-DES-CHARGES-DU-PROJET-POWER-BI.docx) :
-- Rapport numerique 8 sections + bonus -> FAIT (docs/rapport.pdf)
-- Sources CSV + references -> FAIT (data/raw/)
-- Modele dimensionnel justifie -> FAIT (schema_constellation.png + TMDL)
-- ETL / Power Query + captures -> Scripts faits, captures a faire sur Windows
-- Mesures DAX -> FAIT (45 mesures, 0 warning)
-- Tableaux de bord interactifs + interpretation -> PBIR fait, rendu Windows a
-  verifier + 6 figures reelles dans le rapport
-- Fichier binaire .pbix -> A exporter sur Windows (10 min, voir section 8)
-- Presentation -> FAIT (presentation/index.html)
-
-BONUS (NON EXIGE PAR L'UNIVERSITE, UTILE POUR LA NOTE / PORTFOLIO) :
-- Fact_Forecast (prevision 6 mois + backtest rolling-origin)
-- ai_agent/mcp_server.py (outils FastMCP types)
-- dashboard/index.html (tableau de bord web interactif autonome)
-- olist_dw.sqlite + validate_dw.py (preuve d'integrite independante)
-- Publication Power BI Service (bonus officiel partie 7, a faire sur Windows)
-
-==============================================================================
-8. CE QU'IL RESTE A FAIRE SUR WINDOWS (10 MINUTES)
-==============================================================================
-
-1. Copier tout le dossier dans C:\olist_powerbi.
-2. Ouvrir C:\olist_powerbi\powerbi\Olist_BI.pbip dans Power BI Desktop.
-3. Modifier le parametre "Source Folder" -> C:\olist_powerbi\data\warehouse.
-4. Cliquer "Actualiser". Verifier CA = 13 221 498,11 BRL, Retards = 6,77 %.
-5. Capturer : Power Query, Vue Donnees, Vue Modele, et les 5 pages.
-6. Fichier -> Enregistrer sous -> Olist_BI.pbix.
-7. Option bonus : Publier vers Power BI Service + capture d'ecran.
-8. Confirmer avec le prof que le domaine E-Commerce (Olist) est valide.
+5. DERNIERE ETAPE SUR WINDOWS (10 MIN)
+Suivre GUIDE_WINDOWS_ET_BILAN.txt pour ouvrir powerbi/Olist_BI.pbip, regler
+Source Folder sur C:\olist_powerbi\data\raw, actualiser, faire les captures
+et enregistrer Olist_BI.pbix.

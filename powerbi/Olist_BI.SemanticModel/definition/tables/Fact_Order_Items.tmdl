@@ -25,30 +25,6 @@ table Fact_Order_Items
 		summarizeBy: none
 		sourceColumn: seller_id
 
-	column customer_id
-		dataType: string
-		isHidden
-		summarizeBy: none
-		sourceColumn: customer_id
-
-	column purchase_date
-		dataType: dateTime
-		isHidden
-		summarizeBy: none
-		sourceColumn: purchase_date
-
-	column order_status
-		dataType: string
-		isHidden
-		summarizeBy: none
-		sourceColumn: order_status
-
-	column shipping_limit_date
-		dataType: dateTime
-		isHidden
-		summarizeBy: none
-		sourceColumn: shipping_limit_date
-
 	column price
 		dataType: double
 		summarizeBy: none
@@ -68,20 +44,19 @@ table Fact_Order_Items
 		mode: import
 		source =
 				let
-				    Source = Csv.Document(File.Contents(#"Source Folder" & "\Fact_Order_Items.csv"), [Delimiter=",", Columns=11, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Source = Csv.Document(File.Contents(#"Source Folder" & "\olist_order_items_dataset.csv"), [Delimiter=",", Columns=7, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
 				    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
-				    ChangedTypes = Table.TransformColumnTypes(PromotedHeaders, {
+				    TypedCols = Table.TransformColumnTypes(PromotedHeaders, {
 				        {"order_id", type text},
 				        {"order_item_id", Int64.Type},
 				        {"product_id", type text},
 				        {"seller_id", type text},
-				        {"customer_id", type text},
-				        {"purchase_date", type date},
-				        {"order_status", type text},
-				        {"shipping_limit_date", type date},
+				        {"shipping_limit_date", type datetime},
 				        {"price", type number},
-				        {"freight_value", type number},
-				        {"item_total", type number}
-				    }, "en-US")
+				        {"freight_value", type number}
+				    }, "en-US"),
+				    RemovedUnused = Table.RemoveColumns(TypedCols, {"shipping_limit_date"}),
+				    AddItemTotal = Table.AddColumn(RemovedUnused, "item_total", each [price] + [freight_value], type number),
+				    Deduplicated = Table.Distinct(AddItemTotal, {"order_id", "order_item_id"})
 				in
-				    ChangedTypes
+				    Deduplicated

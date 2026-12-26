@@ -1,512 +1,522 @@
 #!/usr/bin/env python3
-"""Generate docs/rapport.tex modeled on LPE-BI_Mini-projet Python/rapport.tex.
-
-Uses exact same LaTeX layout, colors (esenblue, slateink, mutedink, tablehead),
-titlepage box, fancyhdr header/footer, booktabs tables, and [H] figures,
-with all numbers pulled directly from data/warehouse JSON artifacts.
-"""
+"""Generate docs/rapport.tex aligned directly with CAHIER-DES-CHARGES-DU-PROJET-POWER-BI.docx."""
 
 from __future__ import annotations
 
-import json
 import pathlib
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-WH = ROOT / "data" / "warehouse"
+sys.path.insert(0, str(ROOT / "src"))
+
+from generate_charts import load_data
+
 OUT_TEX = ROOT / "docs" / "rapport.tex"
 
 
-def fr(v: float, d: int = 2) -> str:
-    return f"{v:,.{d}f}".replace(",", r"\,").replace(".", "{,}")
-
-
 def tex_esc(s: str) -> str:
-    return s.replace("_", r"\_").replace("&", r"\&").replace("%", r"\%")
+    return (
+        str(s)
+        .replace("\\", "\\textbackslash{}")
+        .replace("&", "\\&")
+        .replace("%", "\\%")
+        .replace("_", "\\_")
+        .replace("#", "\\#")
+    )
+
+
+def fr_num(val: float | int, dec: int = 0) -> str:
+    fmt = f"{val:,.{dec}f}"
+    return fmt.replace(",", "\\,").replace(".", ",")
+
+
+def build_tex() -> str:
+    s = load_data()
+
+    src_rows_tex = "\n".join(
+        f"\\texttt{{{tex_esc(r['file'])}}} & {fr_num(r['rows'])} & {r['cols']} \\\\"
+        for r in s["source_stats"]
+    )
+
+    bucket_rows_tex = "\n".join(
+        f"{tex_esc(b)} & {fr_num(cnt)} & {fr_num(score, 2)} / 5 \\\\"
+        for b, (cnt, score) in s["bucket_scores"].items()
+    )
+
+    top_cat_tex = "\n".join(
+        f"{tex_esc(name.replace('_', ' '))} & {fr_num(val, 2)} \\\\"
+        for name, val in s["top_categories"][:5]
+    )
+
+    state_top_tex = "\n".join(
+        f"{r['state']} & {fr_num(r['orders'])} & {fr_num(r['avg_days'], 1)} j & {fr_num(r['late_pct'], 2)}\\% \\\\"
+        for r in s["state_logistics"][:8]
+    )
+
+    pay_labels = {
+        "credit_card": "Carte de credit",
+        "boleto": "Boleto bancaire",
+        "voucher": "Bon d'achat",
+        "debit_card": "Carte de debit",
+        "not_defined": "Non defini",
+    }
+    pay_rows_tex = "\n".join(
+        f"{pay_labels.get(k, k)} & {fr_num(v, 2)} & {fr_num(100 * v / s['total_payments_brl'], 2)}\\% \\\\"
+        for k, v in s["pay_by_type"].items()
+    )
+
+    return r"""\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{float}
+\usepackage{caption}
+
+\geometry{margin=2.1cm}
+\definecolor{navy}{HTML}{0F4C81}
+\definecolor{teal}{HTML}{2B7A78}
+\definecolor{codebg}{HTML}{F5F7FA}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=navy,
+    urlcolor=teal,
+    pdftitle={Projet Power BI - Olist E-Commerce}
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{gray!40},
+    breaklines=true,
+    columns=fullflexible,
+    showstringspaces=false
+}
+
+\newcommand{\capturebox}[1]{
+    \begin{center}
+    \fcolorbox{navy}{codebg}{\parbox{0.92\textwidth}{\centering\vspace{0.55em}\textbf{[Capture Power BI Desktop a inserer]}\\[0.25em]\small #1\vspace{0.55em}}}
+    \end{center}
+}
+
+\begin{document}
+
+% Page de garde
+\begin{titlepage}
+    \centering
+    \vspace*{2.2cm}
+    {\Large \textbf{Licence 3 Business Intelligence --- 2026--2027}\par}
+    \vspace{1.2cm}
+    {\color{navy}\rule{\textwidth}{1.5pt}\par}
+    \vspace{0.6cm}
+    {\Huge \textbf{Projet Power BI : Analyse decisionnelle\\du commerce electronique Olist}\par}
+    \vspace{0.5cm}
+    {\color{navy}\rule{\textwidth}{1.5pt}\par}
+    \vspace{1.4cm}
+    {\large De l'extraction des donnees CSV brutes avec Power Query\\jusqu'aux tableaux de bord interactifs et a l'interpretation des KPI\par}
+    \vspace{2.5cm}
+    {\large \textbf{Realise par :}\par}
+    \vspace{0.4cm}
+    {\Large Aziz Tabakh \quad|\quad Wissal Jaaref \quad|\quad Ikbel Matmati\par}
+    \vfill
+    {\normalsize Donnees sources : Olist Brazilian E-Commerce (2016--2018)\\Decembre 2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =========================================================================
+\section{Introduction generale et presentation du domaine}
+% =========================================================================
+
+\subsection{Contexte et domaine d'etude}
+Ce projet porte sur le \textbf{commerce electronique (E-Commerce)} a partir du jeu de donnees public de la marketplace bresilienne \textbf{Olist}, couvrant les commandes enregistrees entre septembre 2016 et octobre 2018. Olist met en relation des vendeurs locaux et des acheteurs repartis dans les 27 Etats du Bresil.
+
+\subsection{Problematique}
+Une place de marche doit suivre simultanement ses ventes, ses clients, ses vendeurs et sa logistique. Les donnees brutes sont reparties dans plusieurs fichiers CSV lies entre eux. Sans modele decisionnel adapte, les jointures directes creent des doublons et faussent le chiffre d'affaires, les delais et les avis.
+
+\subsection{Objectifs et besoins des utilisateurs}
+La solution Power BI doit repondre a cinq questions simples pour la direction et les equipes operationnelles :
+\begin{enumerate}
+    \item Quelle est l'evolution du chiffre d'affaires, des commandes et du panier moyen dans le temps ?
+    \item Quels modes de paiement sont les plus utilises par les clients ?
+    \item Ou se situent les clients et quelle est la part des clients qui rachetent ?
+    \item Quelles categories de produits et quels vendeurs generent le plus de ventes et de frais de port ?
+    \item Quel est le taux de retard de livraison et comment les retards influencent-ils la note client ?
+\end{enumerate}
+
+% =========================================================================
+\section{Description des sources de donnees et definition des KPI}
+% =========================================================================
+
+\subsection{Sources de donnees}
+Les donnees proviennent des 9 fichiers CSV officiels publies par Olist (total : \textbf{""" + fr_num(s["total_raw_rows"]) + r""" lignes brutes}) :
+\begin{itemize}
+    \item Depot officiel GitHub : \url{https://github.com/olist/work-at-olist-data/tree/master/datasets}
+    \item Miroir Kaggle : \url{https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce}
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrr}
+\toprule
+\textbf{Fichier CSV (\texttt{data/raw/})} & \textbf{Lignes} & \textbf{Colonnes} \\
+\midrule
+""" + src_rows_tex + r"""
+\midrule
+\textbf{Total brut} & \textbf{""" + fr_num(s["total_raw_rows"]) + r"""} & --- \\
+\bottomrule
+\end{tabular}
+\caption{Volumetrie des 9 fichiers sources Olist.}
+\end{table}
+
+\textbf{Choix sur les fichiers :}
+\begin{itemize}
+    \item \texttt{product\_category\_name\_translation.csv} est fusionne dans \texttt{Dim\_Product} dans Power Query pour traduire les categories du portugais vers l'anglais.
+    \item \texttt{olist\_geolocation\_dataset.csv} (plus d'un million de lignes) est exclu de l'import Power BI pour garder le rapport leger et rapide. La ville et l'Etat figurent deja dans les tables clients et vendeurs, et 158 codes postaux clients ne sont pas presents dans ce fichier.
+\end{itemize}
+
+\subsection{Tableau des indicateurs cles de performance (KPI)}
+Le projet definit \textbf{18 mesures DAX} correspondant directement au tableau suivant :
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.0cm}p{5.1cm}p{3.9cm}p{2.4cm}}
+\toprule
+\textbf{KPI} & \textbf{Definition / Formule} & \textbf{Objectif d'analyse} & \textbf{Visualisation} \\
+\midrule
+Chiffre d'affaires & Somme des prix sur commandes livrees & Suivre les ventes hors fret & Carte / Courbe \\
+Commandes livrees & Nombre distinct de commandes livrees & Mesurer le volume traite & Carte / Barres \\
+Panier moyen (AOV) & CA livre / Commandes livrees & Evaluer la valeur par commande & Carte \\
+Valeur brute & CA livre + Fret livre & Mesurer le cout total acheteur & Carte \\
+Taux d'annulation & Commandes annulees / Total commandes & Suivre les pertes de commandes & Carte \\
+CA mois precedent & CA decale de -1 mois (DATEADD) & Base de comparaison mensuelle & Calcul interne \\
+Croissance MoM (\%) & (CA - CA M-1) / CA M-1 & Suivre la dynamique mensuelle & Carte / Courbe \\
+Croissance YoY (\%) & (CA - CA N-1) / CA N-1 & Comparer deux annees & Carte \\
+Clients uniques & Nombre distinct de \texttt{customer\_unique\_id} livres & Mesurer la base clients & Carte / Barres \\
+Taux clients recurrents & Clients (>1 commande livree) / Clients uniques & Evaluer la fidelite & Carte \\
+CA par client & CA livre / Clients uniques & Estimer la valeur client & Carte \\
+Articles vendus & Nombre de lignes articles livrees & Suivre les volumes vendus & Carte / Tableau \\
+Vendeurs actifs & Nombre distinct de vendeurs livres & Suivre la taille du catalogue & Carte \\
+Total paiements & Somme de \texttt{payment\_value} & Repartir les modes de paiement & Anneau \\
+Cout total du fret & Somme de \texttt{freight\_value} livree & Suivre le cout logistique & Carte / Tableau \\
+Delai moyen (j) & Moyenne de \texttt{delivery\_days} livrees avec date & Mesurer la rapidite logistique & Carte / Barres \\
+Taux de retard (\%) & Commandes en retard / Livrees avec date & Suivre le respect des delais & Carte / Barres \\
+Note moyenne (/5) & Moyenne de \texttt{review\_score} & Mesurer la satisfaction client & Carte / Colonnes \\
+\bottomrule
+\end{tabular}
+\caption{Liste des 18 KPI du projet.}
+\end{table}
+
+% =========================================================================
+\section{Conception et modelisation dimensionnelle}
+% =========================================================================
+
+\subsection{Identification des tables}
+Le modele comprend \textbf{5 tables de dimensions} et \textbf{4 tables de faits} :
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.0cm}p{1.6cm}p{3.3cm}p{5.5cm}}
+\toprule
+\textbf{Table} & \textbf{Type} & \textbf{Cle primaire (PK)} & \textbf{Role et mesures principales} \\
+\midrule
+\texttt{Dim\_Date} & Dimension & \texttt{date\_key} & Calendrier 2016--2018 (annee, trimestre, mois). \\
+\texttt{Dim\_Customer} & Dimension & \texttt{customer\_id} & Clients, code postal 5 car., ville, Etat, region. \\
+\texttt{Dim\_Product} & Dimension & \texttt{product\_id} & Produits, categories PT/EN, poids, volume cm$^3$. \\
+\texttt{Dim\_Seller} & Dimension & \texttt{seller\_id} & Vendeurs, code postal 5 car., ville, Etat, region. \\
+\texttt{Dim\_Payment\_Type} & Dimension & \texttt{payment\_type} & Modes de paiement et libelles francais. \\
+\texttt{Fact\_Orders} & Fait & \texttt{order\_id} & Statut, dates, delais, retard, tranche de retard. \\
+\texttt{Fact\_Order\_Items} & Fait & \texttt{order\_id + item\_id} & Articles, prix (\texttt{price}), fret (\texttt{freight\_value}). \\
+\texttt{Fact\_Payments} & Fait & \texttt{order\_id + sequential} & Paiements, mensualites, montant (\texttt{payment\_value}). \\
+\texttt{Fact\_Reviews} & Fait & \texttt{review\_id + order\_id} & Avis clients, note 1--5, presence commentaire. \\
+\bottomrule
+\end{tabular}
+\caption{Tables de dimensions et de faits du modele.}
+\end{table}
+
+\subsection{Schema en constellation et justification}
+Nous avons choisi un \textbf{schema en constellation (Fact Constellation)}. Une meme commande peut contenir plusieurs articles (\texttt{Fact\_Order\_Items}), plusieurs paiements (\texttt{Fact\_Payments}) et un avis (\texttt{Fact\_Reviews}). Regrouper ces tables dans une seule table de faits en etoile dupliquerait les lignes et gonflerait artificiellement le chiffre d'affaires.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{../assets/figures/schema_constellation.png}
+    \caption{Schema dimensionnel en constellation (5 dimensions, 4 faits, 8 relations 1:*).}
+\end{figure}
+
+% =========================================================================
+\section{Extraction, nettoyage et transformation avec Power Query}
+% =========================================================================
+
+\subsection{Extraction des donnees}
+Power BI se connecte directement aux fichiers bruts du dossier \texttt{data/raw/} via un parametre Power Query nomme \texttt{Source Folder} (exemple Windows : \texttt{C:\textbackslash olist\_powerbi\textbackslash data\textbackslash raw}). Chaque requete est sauvegardee dans \texttt{powerbi/power\_query/*.pq} et integree dans le modele Power BI.
+
+\subsection{Operations de nettoyage realisees}
+Les transformations suivantes sont appliquees directement en langage M dans Power Query :
+\begin{itemize}
+    \item \textbf{Suppression des doublons :} \texttt{Table.Distinct} applique sur la cle primaire de chaque table (\texttt{order\_id}, \texttt{customer\_id}, \texttt{product\_id}, \texttt{seller\_id}, \texttt{(order\_id, order\_item\_id)}, \texttt{(order\_id, payment\_sequential)}, \texttt{(review\_id, order\_id)}).
+    \item \textbf{Correction des types :} conversion explicite avec la culture \texttt{en-US} pour les decimaux (point) et les dates.
+    \item \textbf{Traitement des valeurs manquantes :} """ + fr_num(s["null_cat"]) + r""" categories produits vides remplacees par \texttt{"unknown"} ; dimensions numeriques nulles mises a \texttt{0} ; """ + fr_num(s["delivered_missing_date"]) + r""" commandes au statut \texttt{delivered} sans date de livraison isolees via \texttt{is\_delivered\_with\_date = 0} pour ne pas fausser les delais.
+    \item \textbf{Renommage et standardisation :} correction des deux fautes de frappe d'origine (\texttt{product\_name\_lenght} et \texttt{product\_description\_lenght}) ; ajout des zeros devant les codes postaux pour obtenir 5 caracteres ; mise en majuscules des Etats et en nom propre des villes ; traduction des categories produits (ajout des 2 categories absentes du fichier de traduction : \texttt{pc\_gamer} et \texttt{small\_kitchen\_appliances}).
+    \item \textbf{Suppression des colonnes inutiles :} retrait des textes libres volumineux des avis (""" + fr_num(s["null_title"]) + r""" titres vides et """ + fr_num(s["null_msg"]) + r""" messages vides) remplaces par un indicateur binaire \texttt{has\_comment}, et retrait de \texttt{shipping\_limit\_date} et des horodatages intermediaires non utilises.
+    \item \textbf{Colonnes calculees :} \texttt{macro\_region}, \texttt{product\_volume\_cm3}, \texttt{item\_total}, \texttt{delivery\_days}, \texttt{estimated\_days}, \texttt{delay\_days}, \texttt{is\_late}, \texttt{delay\_bucket} et \texttt{delay\_bucket\_sort}.
+\end{itemize}
+
+\begin{lstlisting}[caption={Extrait Power Query M --- nettoyage de Dim\_Product (fusion traduction et valeurs nulles).}]
+RenamedTypos = Table.RenameColumns(PromotedHeaders, {
+    {"product_name_lenght", "product_name_length"},
+    {"product_description_lenght", "product_description_length"}
+}),
+ReplacedEmptyCat = Table.ReplaceValue(RenamedTypos, "", "unknown", Replacer.ReplaceValue, {"product_category_name"}),
+Merged = Table.NestedJoin(ReplacedNullNums, {"product_category_name"}, TransClean, {"product_category_name"}, "Trans", JoinKind.LeftOuter),
+AddVolume = Table.AddColumn(AddCategoryEn, "product_volume_cm3", each [product_length_cm] * [product_height_cm] * [product_width_cm], type number),
+Deduplicated = Table.Distinct(RemovedUnused, {"product_id"})
+\end{lstlisting}
+
+\capturebox{Editeur Power Query montrant les etapes appliquees de \texttt{Fact\_Orders} et \texttt{Dim\_Product}.}
+
+% =========================================================================
+\section{Chargement et modelisation dans Power BI}
+% =========================================================================
+
+Apres actualisation, les 9 tables (plus la table de mesures \texttt{\_Measures}) sont chargees en mode Import dans Power BI. L'option \emph{Auto Date/Time} est desactivee et \texttt{Dim\_Date} est marquee comme table de dates (\texttt{dataCategory: Time}). Les colonnes de tri (\texttt{month\_name} trie par \texttt{month}, \texttt{year\_month} par \texttt{year\_month\_sort}, \texttt{delay\_bucket} par \texttt{delay\_bucket\_sort}) assurent un ordre logique sur les graphiques.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llcc}
+\toprule
+\textbf{Table source (cote *)} & \textbf{Table cible (cote 1)} & \textbf{Cardinalite} & \textbf{Filtrage} \\
+\midrule
+\texttt{Fact\_Orders[purchase\_date]} & \texttt{Dim\_Date[date\_key]} & * : 1 & Unidirectionnel \\
+\texttt{Fact\_Orders[customer\_id]} & \texttt{Dim\_Customer[customer\_id]} & * : 1 & Unidirectionnel \\
+\texttt{Fact\_Order\_Items[order\_id]} & \texttt{Fact\_Orders[order\_id]} & * : 1 & Unidirectionnel \\
+\texttt{Fact\_Order\_Items[product\_id]} & \texttt{Dim\_Product[product\_id]} & * : 1 & Unidirectionnel \\
+\texttt{Fact\_Order\_Items[seller\_id]} & \texttt{Dim\_Seller[seller\_id]} & * : 1 & Unidirectionnel \\
+\texttt{Fact\_Payments[order\_id]} & \texttt{Fact\_Orders[order\_id]} & * : 1 & Unidirectionnel \\
+\texttt{Fact\_Payments[payment\_type]} & \texttt{Dim\_Payment\_Type[payment\_type]} & * : 1 & Unidirectionnel \\
+\texttt{Fact\_Reviews[order\_id]} & \texttt{Fact\_Orders[order\_id]} & * : 1 & Unidirectionnel \\
+\bottomrule
+\end{tabular}
+\caption{Relations actives du modele Power BI (aucun cycle, aucune ambiguite).}
+\end{table}
+
+\capturebox{Vue Modele et Vue Donnees dans Power BI Desktop apres actualisation.}
+
+% =========================================================================
+\section{Creation des mesures avec DAX}
+% =========================================================================
+
+Toutes les mesures sont regroupees dans la table \texttt{\_Measures} (fichier de reference : \texttt{powerbi/dax/olist\_measures.dax}). Elles utilisent les quatre familles demandees : agregation (\texttt{SUM}, \texttt{AVERAGE}, \texttt{COUNTROWS}, \texttt{DISTINCTCOUNT}), filtrage (\texttt{CALCULATE}, \texttt{CROSSFILTER}), indicateurs calcules (\texttt{DIVIDE}) et fonctions temporelles (\texttt{DATEADD}, \texttt{SAMEPERIODLASTYEAR}).
+
+{\small
+\begin{longtable}{p{2.9cm}p{6.9cm}p{4.7cm}}
+\toprule
+\textbf{Mesure DAX} & \textbf{Formule simplifiee} & \textbf{Explication et KPI} \\
+\midrule
+\endhead
+\texttt{Total Revenue} & \texttt{CALCULATE(SUM('Fact\_Order\_Items'[price]),}\newline\texttt{'Fact\_Orders'[order\_status]="delivered")} & CA HT des commandes livrees. KPI : Chiffre d'affaires. \\
+\texttt{Total Orders} & \texttt{CALCULATE(DISTINCTCOUNT(}\newline\texttt{'Fact\_Orders'[order\_id]), 'Fact\_Orders'[order\_status]="delivered")} & Commandes livrees distinctes. KPI : Commandes. \\
+\texttt{Average Order Value} & \texttt{DIVIDE([Total Revenue], [Total Orders], BLANK())} & Valeur moyenne d'une commande livree. KPI : Panier moyen. \\
+\texttt{Gross Order Value} & \texttt{[Total Revenue] + [Total Freight]} & Montant total article plus port. KPI : Valeur brute. \\
+\texttt{Cancellation Rate \%} & \texttt{DIVIDE(CALCULATE(DISTINCTCOUNT(...),}\newline\texttt{"canceled"), DISTINCTCOUNT(...), BLANK())} & Part des commandes annulees. KPI : Taux d'annulation. \\
+\texttt{Revenue PM} & \texttt{CALCULATE([Total Revenue],}\newline\texttt{DATEADD('Dim\_Date'[date\_key], -1, MONTH))} & CA du mois precedent. Base du MoM. \\
+\texttt{Revenue MoM \%} & \texttt{DIVIDE([Total Revenue]-[Revenue PM],}\newline\texttt{[Revenue PM], BLANK())} & Variation mensuelle en pourcentage. KPI : Croissance MoM. \\
+\texttt{Revenue YoY \%} & \texttt{VAR \_py = CALCULATE([Total Revenue],}\newline\texttt{SAMEPERIODLASTYEAR(...)) RETURN DIVIDE(...)} & Variation annuelle a periode comparable. KPI : Croissance YoY. \\
+\texttt{Unique Customers} & \texttt{CALCULATE(DISTINCTCOUNT(}\newline\texttt{'Dim\_Customer'[customer\_unique\_id]),}\newline\texttt{CROSSFILTER(..., BOTH), "delivered")} & Clients reels distincts ayant recu une commande. KPI : Clients uniques. \\
+\texttt{Repeat Customer Rate \%} & \texttt{VAR \_repeat = SUMX(VALUES(...),}\newline\texttt{IF(\_cnt>1,1,0)) RETURN DIVIDE(\_repeat, ...)} & Part des clients ayant commande au moins deux fois. KPI : Recurrence. \\
+\texttt{Revenue per Customer} & \texttt{DIVIDE([Total Revenue], [Unique Customers],}\newline\texttt{BLANK())} & CA moyen genere par client unique. KPI : CA par client. \\
+\texttt{Total Items Sold} & \texttt{CALCULATE(COUNTROWS('Fact\_Order\_Items'),}\newline\texttt{'Fact\_Orders'[order\_status]="delivered")} & Volume d'articles expedies et livres. KPI : Articles vendus. \\
+\texttt{Active Sellers} & \texttt{CALCULATE(DISTINCTCOUNT(}\newline\texttt{'Fact\_Order\_Items'[seller\_id]),}\newline\texttt{'Fact\_Orders'[order\_status]="delivered")} & Nombre de vendeurs ayant au moins une livraison. KPI : Vendeurs actifs. \\
+\texttt{Total Payments Value} & \texttt{SUM('Fact\_Payments'[payment\_value])} & Total encaisse tous modes confondus. KPI : Total paiements. \\
+\texttt{Total Freight} & \texttt{CALCULATE(SUM('Fact\_Order\_Items'[freight\_value]),}\newline\texttt{'Fact\_Orders'[order\_status]="delivered")} & Cout cumule du transport sur livraisons. KPI : Cout du fret. \\
+\texttt{Avg Delivery Days} & \texttt{CALCULATE(AVERAGE('Fact\_Orders'[delivery\_days]),}\newline\texttt{'Fact\_Orders'[is\_delivered\_with\_date]=1)} & Duree moyenne entre achat et livraison. KPI : Delai moyen. \\
+\texttt{Late Delivery Rate \%} & \texttt{DIVIDE(CALCULATE(..., is\_late=1),}\newline\texttt{CALCULATE(..., is\_delivered\_with\_date=1))} & Part des commandes livrees apres la date prevue. KPI : Taux de retard. \\
+\texttt{Avg Review Score} & \texttt{AVERAGE('Fact\_Reviews'[review\_score])} & Moyenne des notes de 1 a 5 etoiles. KPI : Satisfaction client. \\
+\bottomrule
+\caption{Catalogue complet des 18 mesures DAX.}
+\end{longtable}
+}
+
+% =========================================================================
+\section{Realisation des tableaux de bord et interpretation}
+% =========================================================================
+
+\subsection{Architecture des 4 pages Power BI}
+Le rapport \texttt{powerbi/Olist\_BI.pbip} contient 4 pages interactives avec des titres clairs, des segments (Annee, Region, Etat, Categorie) et une palette sobre (bleu marine \texttt{\#0F4C81}, sarcelle \texttt{\#2B7A78}, corail \texttt{\#D9534F}) :
+\begin{enumerate}
+    \item \textbf{Vue d'ensemble :} 4 cartes KPI, courbe du CA mensuel, anneau des paiements, barres du CA par macro-region et par Etat.
+    \item \textbf{Clients :} 4 cartes KPI (clients uniques, recurrence, CA par client, commandes), barres par Etat, anneau par macro-region et tableau detaille par ville.
+    \item \textbf{Produits et Vendeurs :} 4 cartes KPI (articles, vendeurs actifs, CA, fret), top categories, CA par Etat vendeur et tableau des vendeurs.
+    \item \textbf{Logistique et Avis :} 4 cartes KPI (delai moyen, taux de retard, fret, note moyenne), note selon la tranche de retard, taux de retard par Etat, delai moyen par Etat et tableau logistique.
+\end{enumerate}
+
+\capturebox{Captures des 4 pages finales du rapport dans Power BI Desktop.}
+
+\subsection{Chiffres cles et interpretation des resultats}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lr}
+\toprule
+\textbf{Indicateur} & \textbf{Valeur verifiee} \\
+\midrule
+Commandes totales / livrees & """ + fr_num(s["total_orders_all"]) + " / " + fr_num(s["delivered_orders"]) + r""" \\
+Commandes livrees avec date (calcul delais) & """ + fr_num(s["delivered_with_date"]) + r""" (""" + str(s["delivered_missing_date"]) + r""" sans date isolees) \\
+Chiffre d'affaires livre (hors fret) & """ + fr_num(s["revenue_brl"], 2) + r""" BRL \\
+Cout total du fret livre & """ + fr_num(s["freight_brl"], 2) + r""" BRL (""" + fr_num(s["freight_share_pct"], 2) + r"""\% du total brut) \\
+Panier moyen (AOV) & """ + fr_num(s["aov_brl"], 2) + r""" BRL \\
+Taux d'annulation & """ + fr_num(s["cancellation_rate_pct"], 2) + r"""\% (""" + fr_num(s["canceled_orders"]) + r""" commandes) \\
+Croissance YoY (janv.--aout 2018 vs 2017) & +""" + fr_num(s["yoy_jan_aug_pct"], 2) + r"""\% \\
+Clients uniques / recurrents & """ + fr_num(s["unique_customers"]) + " / " + fr_num(s["repeat_customers"]) + r""" (""" + fr_num(s["repeat_rate_pct"], 2) + r"""\%) \\
+Delai moyen de livraison & """ + fr_num(s["avg_delivery_days"], 2) + r""" jours \\
+Taux de retard de livraison & """ + fr_num(s["late_rate_pct"], 2) + r"""\% (""" + fr_num(s["late_orders"]) + r""" commandes, +""" + fr_num(s["avg_delay_when_late"], 1) + r""" j) \\
+Note moyenne des avis & """ + fr_num(s["avg_review_score"], 2) + r""" / 5 (""" + fr_num(s["total_reviews"]) + r""" avis) \\
+\bottomrule
+\end{tabular}
+\caption{Synthese des resultats calcules sur les donnees sources Olist.}
+\end{table}
+
+\subsubsection*{Ventes dans le temps et modes de paiement}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../assets/figures/fig01_monthly_revenue.png}
+    \caption{Evolution mensuelle du chiffre d'affaires livre (janv. 2017 -- aout 2018).}
+\end{figure}
+Le chiffre d'affaires progresse fortement entre janvier 2017 et aout 2018 (+""" + fr_num(s["yoy_jan_aug_pct"], 2) + r"""\% en comparant janvier--aout 2018 a la meme periode en 2017). Un pic net apparait en novembre 2017 (Black Friday, pres de 988 k BRL).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.94\textwidth]{../assets/figures/fig05_payments_reviews.png}
+    \caption{Repartition des paiements par mode et distribution des notes clients.}
+\end{figure}
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrr}
+\toprule
+\textbf{Mode de paiement} & \textbf{Montant (BRL)} & \textbf{Part} \\
+\midrule
+""" + pay_rows_tex + r"""
+\bottomrule
+\end{tabular}
+\caption{Repartition exacte des paiements (tous statuts).}
+\end{table}
+La carte de credit domine largement les paiements, suivie du \emph{boleto bancaire}. Les avis sont majoritairement positifs (forte part de notes 5 etoiles), mais la part de notes 1 etoile reste notable et s'explique principalement par la logistique.
+
+\subsubsection*{Categories de produits et clientele}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\textwidth]{../assets/figures/fig02_top_categories.png}
+    \caption{Top 10 categories de produits par chiffre d'affaires livre.}
+\end{figure}
+Les cinq premieres categories (en BRL) sont :
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lr}
+\toprule
+\textbf{Categorie (EN)} & \textbf{CA livre (BRL)} \\
+\midrule
+""" + top_cat_tex + r"""
+\bottomrule
+\end{tabular}
+\caption{Top 5 des categories par chiffre d'affaires livre.}
+\end{table}
+Du cote des clients, seulement """ + fr_num(s["repeat_rate_pct"], 2) + r"""\% passent plus d'une commande livree. La croissance repose donc presque entierement sur l'acquisition de nouveaux acheteurs.
+
+\subsubsection*{Logistique, retards et satisfaction}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\textwidth]{../assets/figures/fig03_delay_vs_review.png}
+    \caption{Note moyenne des avis selon le delai de livraison.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrr}
+\toprule
+\textbf{Tranche de delai} & \textbf{Nombre d'avis} & \textbf{Note moyenne} \\
+\midrule
+""" + bucket_rows_tex + r"""
+\bottomrule
+\end{tabular}
+\caption{Impact direct des retards de livraison sur la note client.}
+\end{table}
+
+La relation est nette : tant que la commande arrive en avance ou a l'heure, la note reste superieure a 4/5. Des 1 a 3 jours de retard, la note chute fortement, puis passe sous 2/5 apres 8 jours de retard.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\textwidth]{../assets/figures/fig04_states_logistics.png}
+    \caption{Taux de retard de livraison des 12 principaux Etats.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Etat} & \textbf{Commandes} & \textbf{Delai moyen} & \textbf{Taux retard} \\
+\midrule
+""" + state_top_tex + r"""
+\bottomrule
+\end{tabular}
+\caption{Performance logistique des 8 Etats les plus volumineux.}
+\end{table}
+
+\subsection{Decisions et recommandations}
+\begin{enumerate}
+    \item \textbf{Priorite logistique sur les Etats en retard :} mettre en place des alertes preventives des qu'un colis depasse le delai d'expedition prevu, en particulier vers les Etats du Nord et du Nord-Est.
+    \item \textbf{Fidelisation client :} lancer une campagne de relance apres livraison (email ou bon de reduction) pour augmenter le taux de re-achat, aujourd'hui limite a """ + fr_num(s["repeat_rate_pct"], 2) + r"""\%.
+    \item \textbf{Suivi des vendeurs :} suivre le taux de retard et les frais de port par vendeur pour renegocier les contrats transporteurs sur les categories lourdes.
+    \item \textbf{Fiabilisation de la saisie :} corriger a la source les """ + str(s["delivered_missing_date"]) + r""" commandes marquees livrees sans date de livraison et les categories produits manquantes.
+\end{enumerate}
+
+% =========================================================================
+\section{Conclusion generale}
+% =========================================================================
+
+Ce projet a permis de mettre en oeuvre toutes les etapes d'une demarche Business Intelligence avec Microsoft Power BI : choix et description des 9 fichiers CSV sources d'Olist, definition de 18 KPI, conception d'un schema en constellation justifie (5 dimensions et 4 faits), nettoyage complet directement dans Power Query M, modelisation relationnelle propre sans cycle, ecriture de 18 mesures DAX et creation de 4 pages de tableaux de bord interactifs.
+
+L'analyse met en evidence une forte croissance des ventes entre 2017 et 2018, une dependance importante aux nouveaux clients (re-achat faible) et un lien direct entre le respect des delais de livraison et la satisfaction client.
+
+% =========================================================================
+\section{Bonus : Publication sur Power BI Service}
+% =========================================================================
+
+Cette partie est facultative et correspond a la Partie 7 du cahier des charges. Une fois le fichier \texttt{Olist\_BI.pbix} enregistre sous Windows :
+\begin{enumerate}
+    \item Cliquer sur \textbf{Publier} dans le ruban Accueil de Power BI Desktop.
+    \item Choisir son espace de travail universitaire sur Power BI Service.
+    \item Verifier l'affichage des 4 pages et l'interactivite des segments dans le navigateur.
+    \item Utiliser les options de partage (lien de lecture ou integration dans Teams) pour consulter le tableau de bord avec l'equipe.
+\end{enumerate}
+
+\capturebox{Espace de travail Power BI Service et rapport publie (optionnel).}
+
+\end{document}
+"""
 
 
 def main() -> None:
-    kpi = json.loads((WH / "kpi_summary.json").read_text(encoding="utf-8"))
-    dq = json.loads((WH / "data_quality_report.json").read_text(encoding="utf-8"))
-    fc = json.loads((WH / "forecast_metrics.json").read_text(encoding="utf-8"))
-    anom = dq["anomalies"]
-
-    src_lines = []
-    for fname, info in dq["sources"].items():
-        cols_preview = ", ".join(info["columns"][:3]) + ("..." if info["col_count"] > 3 else "")
-        src_lines.append(
-            f"\\texttt{{{tex_esc(fname)}}} & ${info['raw_rows']:,}$ & ${info['col_count']}$ & \\texttt{{{tex_esc(cols_preview)}}} \\\\".replace(",", r"\,")
-        )
-    src_table = "\n".join(src_lines)
-
-    role_map = {
-        "Dim_Date": ("Dimension", r"date\_key", r"Calendrier (2016-09 \`a 2019-03), marqu\'e Time"),
-        "Dim_Geography": ("Dimension", r"zip\_code\_prefix", r'Centro\"ide lat/lng Br\'esil par code postal'),
-        "Dim_Customer": ("Dimension", r"customer\_id", r"Identifiants, localisation et segmentation RFM"),
-        "Dim_Product": ("Dimension", r"product\_id", r"Cat\'egories PT/EN/FR, poids, volume, photos"),
-        "Dim_Seller": ("Dimension", r"seller\_id", r"Localisation des vendeurs partenaires"),
-        "Dim_Payment_Type": ("Dimension", r"payment\_type", r"R\'ef\'erentiel FR/EN des modes de paiement"),
-        "Fact_Orders": ("Fait", r"order\_id", r"1 ligne/commande : statuts, d\'elais, retards"),
-        "Fact_Order_Items": ("Fait", r"order\_id + item\_id", r"1 ligne/article : prix (GMV), fret, total"),
-        "Fact_Payments": ("Fait", r"order\_id + seq", r"1 ligne/transaction : mode, mensualit\'es, montant"),
-        "Fact_Reviews": ("Fait", r"review\_id + order\_id", r"1 ligne/avis d\'edoublonn\'e : note, d\'elai"),
-    }
-    wh_lines = []
-    for tname, info in dq["warehouse_tables"].items():
-        typ, pk, role = role_map[tname]
-        rows_fmt = f"{info['rows']:,}".replace(",", r"\,")
-        wh_lines.append(f"\\texttt{{{tex_esc(tname)}}} & {typ} & \\texttt{{{pk}}} & ${rows_fmt}$ & {role} \\\\")
-    wh_lines.append(r"\texttt{Fact\_Forecast} & Fait (bonus) & \texttt{month\_date + model} & $80$ & Pr\'evisions mensuelles (8 mod\`eles + 2 ensembles) et intervalles \\")
-    wh_table = "\n".join(wh_lines)
-
-    fc_lines = []
-    for m, tvals in fc["test_metrics"].items():
-        v_wape = f"{fc['validation_metrics'][m]['wape_pct']:.2f}".replace(".", "{,}")
-        t_wape = f"{tvals['wape_pct']:.2f}".replace(".", "{,}")
-        t_mape = f"{tvals['mape_pct']:.2f}".replace(".", "{,}")
-        t_mae = f"{tvals['mae_brl']:,.0f}".replace(",", r"\,")
-        mark = "*" if m == fc["selected_model"] else ""
-        fc_lines.append(
-            f"\\texttt{{{tex_esc(m)}}}{mark} & ${v_wape}\\,\\%$ & ${t_wape}\\,\\%$ & ${t_mape}\\,\\%$ & ${t_mae}$ \\\\"
-        )
-    fc_table = "\n".join(fc_lines)
-
-    tex = rf"""\documentclass[10pt,a4paper]{{article}}
-
-\usepackage[utf8]{{inputenc}}
-\usepackage[T1]{{fontenc}}
-\usepackage[french]{{babel}}
-\usepackage{{amsmath,amssymb}}
-\usepackage{{geometry}}
-\usepackage{{graphicx}}
-\usepackage{{booktabs}}
-\usepackage{{array}}
-\usepackage{{float}}
-\usepackage{{xcolor}}
-\usepackage{{fancyhdr}}
-\usepackage{{lastpage}}
-\usepackage[hypertexnames=false,hidelinks,breaklinks=true]{{hyperref}}
-\def\UrlBreaks{{\do\/\do-\do_\do.}}
-
-\geometry{{margin=2.0cm, top=1.95cm, bottom=1.95cm, headheight=14pt}}
-\linespread{{1.13}}
-\setlength{{\parskip}}{{4pt}}
-\setlength{{\intextsep}}{{8pt}}
-\setlength{{\floatsep}}{{8pt}}
-
-\definecolor{{esenblue}}{{HTML}}{{1E3A8A}}
-\definecolor{{slateink}}{{HTML}}{{0F172A}}
-\definecolor{{mutedink}}{{HTML}}{{475569}}
-\definecolor{{tablehead}}{{HTML}}{{EFF6FF}}
-
-\pagestyle{{fancy}}
-\fancyhf{{}}
-\lhead{{\small\color{{mutedink}} L3 BI \textbullet\ 2026--2027}}
-\rhead{{\small\color{{mutedink}} Solution d\'ecisionnelle E-Commerce Olist (Power BI)}}
-\cfoot{{\small\color{{mutedink}} Page \thepage\ sur \pageref{{LastPage}}}}
-\renewcommand{{\headrulewidth}}{{0.4pt}}
-\renewcommand{{\footrulewidth}}{{0.4pt}}
-
-\begin{{document}}
-
-% =========================================================================
-% PAGE DE GARDE
-% =========================================================================
-\begin{{titlepage}}
-\thispagestyle{{empty}}
-\centering
-
-\vspace*{{1.5cm}}
-
-{{\large\color{{mutedink}} Licence en Business Intelligence (L3 BI)}}\\
-{{\large\color{{esenblue}}\textbf{{Module : Business Intelligence \& Microsoft Power BI}}}}\\[2.2cm]
-
-\fboxsep=16pt
-\colorbox{{tablehead}}{{%
-\begin{{minipage}}{{0.92\linewidth}}
-\centering
-{{\LARGE\color{{slateink}}\textbf{{Conception et mise en \oe uvre d'une solution d\'ecisionnelle E-Commerce (Olist) sous Microsoft Power BI}}}}
-\end{{minipage}}
-}}\\[2.4cm]
-
-\begin{{tabular}}{{@{{}}>{{\bfseries\color{{esenblue}}}}l p{{8.4cm}}@{{}}}}
-R\'ealis\'e par : & Aziz Tabakh (Data Engineering \& ETL) \\
- & Wissal Jaaref (Mod\'elisation \& DAX) \\
- & Ikbel Matmati (Visualisation \& IA) \\[0.35cm]
-Domaine d'\'etude : & Commerce \'electronique (Olist, Br\'esil, 2016--2018) \\[0.35cm]
-Ann\'ee universitaire : & 2026--2027 \\
-\end{{tabular}}
-
-\vfill
-\textcolor{{esenblue}}{{\rule{{\linewidth}}{{0.8pt}}}}\\[0.35cm]
-{{\small\color{{mutedink}} D\'ecembre 2026}}
-
-\end{{titlepage}}
-
-% =========================================================================
-% 1. INTRODUCTION GENERALE ET PRESENTATION DU DOMAINE
-% =========================================================================
-\section{{Introduction g\'en\'erale et pr\'esentation du domaine}}
-
-R\'esultat principal : sur $99\,441$ commandes br\'esiliennes ($96\,478$ livr\'ees), Olist g\'en\`ere ${fr(kpi['gmv_delivered_brl'])}\text{{ BRL}}$ de chiffre d'affaires livr\'e (GMV), soit $+{fr(kpi['yoy_jan_aug_growth_pct'])}\%$ sur janvier--ao\^ut 2018 par rapport \`a 2017. Le taux de livraison en retard atteint ${fr(kpi['late_delivery_rate_pct'])}\%$ ($6\,534$ commandes) et fait chuter la note client moyenne de $4{{,}}31/5$ (en avance) \`a $1{{,}}68/5$ ($8$--$14$ jours de retard). Seulement ${fr(kpi['repeat_rate_delivered_pct'])}\%$ des $93\,358$ clients uniques renouvellent un achat.
-
-Olist est une place de march\'e br\'esilienne reliant vendeurs ind\'ependants et acheteurs finaux. Ses donn\'ees couvrent les commandes, les articles, les paiements fractionn\'es, les livraisons transporteurs, les avis clients et la g\'eolocalisation postale.
-
-\subsection{{Probl\'ematique et objectifs d\'ecisionnels}}
-
-Probl\'ematique : comment unifier neuf sources relationnelles h\'et\'erog\`enes afin de piloter la croissance du chiffre d'affaires, mesurer la rentabilit\'e logistique par cat\'egorie et vendeur, segmenter la client\`ele et quantifier l'impact des retards sur la satisfaction ?
-
-Besoins utilisateurs couverts par les tableaux de bord :
-\begin{{itemize}}
-    \item Direction g\'en\'erale : suivi du GMV, des commandes, du panier moyen, de la croissance MoM/YoY et des moyens de paiement.
-    \item Marketing et CRM : segmentation RFM des clients uniques et ciblage du r\'e-achat.
-    \item Catalogue et vendeurs : classement des cat\'egories, part du fret et qualit\'e de service vendeur.
-    \item Logistique : comparaison d\'elai r\'eel / d\'elai estim\'e par \'Etat et impact des retards sur les notes clients.
-\end{{itemize}}
-
-\subsection{{R\'epartition de l'\'equipe (3 membres)}}
-
-Aziz Tabakh (\emph{{Data Engineering \& ETL}}) : collecte des $9$ CSV, audit qualit\'e, pipeline \texttt{{src/etl\_pipeline.py}}, scripts Power Query et SQLite. Wissal Jaaref (\emph{{Mod\'elisation \& DAX}}) : mod\`ele TMDL, \texttt{{Dim\_Date}}, $45$ mesures DAX, requ\^etes SQL et \texttt{{Fact\_Forecast}}. Ikbel Matmati (\emph{{Visualisation \& IA}}) : $5$ pages PBIR, th\`eme IBCS, dashboard web, outils FastMCP, rapport et soutenance.
-
-% =========================================================================
-% 2. SOURCES DE DONNEES ET KPI
-% =========================================================================
-\section{{Description des sources de donn\'ees et d\'efinition des KPI}}
-
-Les neuf fichiers CSV proviennent du d\'ep\^ot public officiel Olist (\url{{https://github.com/olist/work-at-olist-data/tree/master/datasets}}), miroir direct du jeu Kaggle (\url{{https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce}}). Le volume brut totalise $1\,550\,926$ lignes (tableau~\ref{{tab:sources}}).
-
-\begin{{table}}[H]
-\centering
-\scriptsize
-\setlength{{\tabcolsep}}{{4pt}}
-\begin{{tabular}}{{@{{}}lrrl@{{}}}}
-\toprule
-Fichier CSV & Lignes & Col. & Principales colonnes \\
-\midrule
-{src_table}
-\bottomrule
-\end{{tabular}}
-\caption{{Volum\'etrie et structure des neuf sources brutes Olist.}}
-\label{{tab:sources}}
-\end{{table}}
-
-\subsection{{D\'efinition des indicateurs cl\'es de performance (KPI)}}
-
-\begin{{table}}[H]
-\centering
-\footnotesize
-\setlength{{\tabcolsep}}{{4pt}}
-\begin{{tabular}}{{@{{}}>{{}}p{{0.22\linewidth}} p{{0.29\linewidth}} p{{0.26\linewidth}} p{{0.17\linewidth}}@{{}}}}
-\toprule
-KPI & D\'efinition / Formule & Objectif d'analyse & Visualisation \\
-\midrule
-Chiffre d'affaires (GMV) & $\sum \text{{price}}$ (statut \texttt{{delivered}}) & Suivre l'\'evolution des ventes & Carte / Combo \\
-Valeur brute (GOV) & $\text{{GMV}} + \text{{Fret}}$ & Mesurer la valeur factur\'ee & Carte \\
-Commandes livr\'ees & \texttt{{DISTINCTCOUNT(order\_id)}} & Mesurer le volume trait\'e & Carte / Colonnes \\
-Clients uniques & \texttt{{DISTINCTCOUNT(customer\_unique\_id)}} & Analyser la base client\`ele & Carte \\
-Panier moyen (AOV) & $\text{{GMV}} / \text{{Commandes livr\'ees}}$ & Suivre la valeur commande & Carte \\
-Taux de r\'e-achat & Clients $>1$ cmd / Clients uniques & Suivre la fid\'elisation & Carte / Barres \\
-D\'elai moyen & Moyenne(\texttt{{delivery\_days}}) & Piloter la rapidit\'e & Carte / Barres \\
-Taux de retard & Retards / Livr\'ees avec date & Contr\^oler le SLA & Carte / Courbe \\
-Score moyen d'avis & Moyenne(\texttt{{review\_score}}) & Mesurer la satisfaction & Carte / Combo \\
-Part du fret (\%) & $\text{{Fret}} / (\text{{GMV}} + \text{{Fret}})$ & \'Evaluer le co\^ut logistique & Barres compar\'ees \\
-Croissance MoM / YoY & $(CA_t - CA_{{t-k}}) / CA_{{t-k}}$ & Comparer les p\'eriodes & Badge / Courbe \\
-Pr\'evision 6 mois & Ensemble Top-3 inverse-MAPE & Anticiper la demande & Courbe + IC 80\% \\
-\bottomrule
-\end{{tabular}}
-\caption{{Tableau des KPI retenus pour r\'epondre aux objectifs d\'ecisionnels.}}
-\label{{tab:kpis}}
-\end{{table}}
-
-% =========================================================================
-% 3. CONCEPTION ET MODELISATION DIMENSIONNELLE
-% =========================================================================
-\section{{Conception et mod\'elisation dimensionnelle}}
-
-Un sch\'ema en \'etoile autour d'une unique table de faits m\'elangerait des grains incompatibles (commande, article, paiement fractionn\'e, avis) et provoquerait un double comptage du GMV lors des jointures. Le mod\`ele retenu est donc un \textbf{{sch\'ema en constellation}} (\emph{{Fact Constellation}}) s\'eparant cinq tables de faits \`a grain explicite autour de six dimensions partag\'ees (figure~\ref{{fig:schema}}).
-
-\begin{{figure}}[H]
-    \centering
-    \includegraphics[width=0.98\linewidth]{{../assets/figures/schema_constellation.png}}
-    \caption{{Sch\'ema en constellation Olist BI : $6$ dimensions, $4$ faits principaux et $1$ fait pr\'evisionnel (filtrage actif unidirectionnel).}}
-    \label{{fig:schema}}
-\end{{figure}}
-
-\begin{{table}}[H]
-\centering
-\scriptsize
-\setlength{{\tabcolsep}}{{4pt}}
-\begin{{tabular}}{{@{{}}lllrl@{{}}}}
-\toprule
-Table & Type & Cl\'e primaire & Lignes & R\^ole d\'ecisionnel \\
-\midrule
-{wh_table}
-\bottomrule
-\end{{tabular}}
-\caption{{Inventaire des tables de l'entrep\^ot apr\`es nettoyage et transformation.}}
-\label{{tab:warehouse}}
-\end{{table}}
-
-% =========================================================================
-% 4. EXTRACTION, NETTOYAGE ET TRANSFORMATION
-% =========================================================================
-\section{{Extraction, nettoyage et transformation avec Power Query}}
-
-La pr\'eparation est automatis\'ee en Python (\texttt{{src/etl\_pipeline.py}}) et document\'ee par des scripts Power Query M (\texttt{{powerbi/power\_query/Fact\_Orders.pq}}, \texttt{{Raw\_Products\_Cleaning\_Demo.pq}}). Chaque table finale est export\'ee en CSV UTF-8 sans BOM et charg\'ee dans SQLite (\texttt{{data/warehouse/olist\_dw.sqlite}}) (figure~\ref{{fig:arch}}).
-
-\begin{{figure}}[H]
-    \centering
-    \includegraphics[width=0.97\linewidth]{{../assets/figures/architecture_etl.png}}
-    \caption{{Cha\^ine d\'ecisionnelle de bout en bout, de l'extraction CSV \`a la restitution Power BI et IA.}}
-    \label{{fig:arch}}
-\end{{figure}}
-
-\begin{{table}}[H]
-\centering
-\footnotesize
-\setlength{{\tabcolsep}}{{4pt}}
-\begin{{tabular}}{{@{{}}p{{0.33\linewidth}} r p{{0.44\linewidth}}@{{}}}}
-\toprule
-Anomalie d\'etect\'ee & Volume & Correction appliqu\'ee \\
-\midrule
-G\'eolocalisation : doublons exacts & ${anom['geolocation_exact_duplicates_removed']:,}$ & D\'edoublonnage puis centro\"ide moyen par code postal \\
-G\'eolocalisation : hors Br\'esil & ${anom['geolocation_out_of_brazil_bounds_removed']}$ & Filtrage lat $[-34 ; 5{{,}}5]$, lng $[-74{{,}}5 ; -34]$ \\
-Produits : cat\'egories nulles & ${anom['products_missing_category_filled_unknown']}$ & Affectation \texttt{{unknown}} (macro \emph{{Non cat\'egoris\'e}}) \\
-Produits : fautes de frappe & $2$ col. & Renommage \texttt{{lenght}} vers \texttt{{length}} \\
-Produits : traductions manquantes & $2$ libell\'es & Ajout \texttt{{pc\_gamer}} et \texttt{{small\_kitchen\_appliances}} \\
-Produits : dimensions nulles & ${anom['products_missing_dimensions_filled_zero']}$ & Imputation \`a $0$ et calcul \texttt{{product\_volume\_cm3}} \\
-Commandes livr\'ees sans date & ${kpi['orders_delivered_missing_date']}$ & Flag \texttt{{is\_delivered = 0}} ($1\,249{{,}}18\text{{ BRL}}$ isol\'es) \\
-Commandes : dates nulles (\'etapes) & $160 / 1\,783 / 2\,965$ & Conservation explicite des statuts non livr\'es \\
-Avis : titres / messages vides & $87\,658 / 58\,274$ & Colonnes binaires \texttt{{has\_comment\_title/message}} \\
-Codes postaux absents de g\'eo & ${anom['customers_zip_not_in_geolocation']} / {anom['sellers_zip_not_in_geolocation']}$ & Cl\'es conserv\'ees pour pr\'eserver les montants \\
-\bottomrule
-\end{{tabular}}
-\caption{{Bilan d'audit qualit\'e des donn\'ees (\texttt{{data\_quality\_report.json}}).}}
-\label{{tab:dq}}
-\end{{table}}
-
-\noindent\textbf{{Captures Power Query Windows :}} le projet ayant \'et\'e g\'en\'er\'e sous Linux, les scripts Power Query sont pr\^ets. Apr\`es ouverture de \texttt{{powerbi/Olist\_BI.pbip}} sous Power BI Desktop (Windows), ins\'erer ici les captures de l'\'editeur Power Query et de la vue Donn\'ees.
-
-% =========================================================================
-% 5. CHARGEMENT ET MODELISATION DANS POWER BI
-% =========================================================================
-\section{{Chargement et mod\'elisation dans Power BI}}
-
-Le livrable utilise le format moderne Power BI Project (\texttt{{powerbi/Olist\_BI.pbip}}) compos\'e d'un mod\`ele s\'emantique TMDL (\texttt{{definition.pbism}} v4.2, niveau de compatibilit\'e $1600$) et d'un rapport PBIR (\texttt{{definition.pbir}} v4.0, $5$ pages, $41$ visuels).
-
-\begin{{itemize}}
-    \item \textbf{{Date intelligence :}} \texttt{{Auto Date/Time}} d\'esactiv\'e (\texttt{{\_\_PBI\_TimeIntelligenceEnabled = 0}}) et \texttt{{Dim\_Date}} marqu\'ee comme table de dates (\texttt{{dataCategory: Time}}).
-    \item \textbf{{Cardinalit\'es et filtrage :}} $10$ relations actives many-to-one (\texttt{{1:*}}) en filtrage unidirectionnel (\texttt{{Single}}), sans cycle ni ambigu\"it\'e. Les filtres de \texttt{{Dim\_Date}} et \texttt{{Dim\_Customer}} descendent vers \texttt{{Fact\_Orders}} puis vers \texttt{{Fact\_Order\_Items}}, \texttt{{Fact\_Payments}} et \texttt{{Fact\_Reviews}}.
-    \item \textbf{{Validation automatis\'ee :}} \texttt{{validate\_pbip.py}} retourne $0$ erreur et $0$ avertissement ; les $41$ visuels PBIR (avec titres explicites et couleurs IBCS) sont v\'erifi\'es contre TMDL ($0$ erreur) ; \texttt{{lint\_dax.py}} retourne $0$ avertissement ; \texttt{{src/validate\_dw.py}} confirme $0$ doublon PK et $0$ orphelin FK.
-\end{{itemize}}
-
-% =========================================================================
-% 6. CREATION DES MESURES DAX
-% =========================================================================
-\section{{Cr\'eation des mesures avec le langage DAX}}
-
-Les $45$ mesures DAX sont regroup\'ees dans la table calcul\'ee \texttt{{\_Measures}} et class\'ees en $9$ dossiers (\emph{{Ventes}}, \emph{{Temporel}}, \emph{{Clients}}, \emph{{Logistique}}, \emph{{Satisfaction}}, \emph{{Produits}}, \emph{{Paiements}}, \emph{{Pr\'evisions}}, \emph{{Couleurs}}). Le fichier \texttt{{powerbi/dax/olist\_measures.dax}} passe \texttt{{lint\_dax.py}} avec $0$ avertissement.
-
-\begin{{table}}[H]
-\centering
-\scriptsize
-\setlength{{\tabcolsep}}{{4pt}}
-\begin{{tabular}}{{@{{}}p{{0.19\linewidth}} p{{0.44\linewidth}} p{{0.21\linewidth}} p{{0.11\linewidth}}@{{}}}}
-\toprule
-Mesure DAX & Formule DAX & R\^ole & KPI \\
-\midrule
-\texttt{{Total Revenue}} & \texttt{{CALCULATE(SUM('Fact\_Order\_Items'[price]), 'Fact\_Order\_Items'[order\_status]="delivered")}} & GMV livr\'e & CA \\
-\texttt{{Total Orders}} & \texttt{{CALCULATE(DISTINCTCOUNT('Fact\_Orders'[order\_id]), 'Fact\_Orders'[order\_status]="delivered")}} & Commandes livr\'ees & Volume \\
-\texttt{{Average Order Value}} & \texttt{{DIVIDE([Total Revenue], [Total Orders], BLANK())}} & Panier moyen HT & AOV \\
-\texttt{{Revenue YoY \%}} & \texttt{{DIVIDE([Total Revenue]-[Revenue PY], [Revenue PY], BLANK())}} & \'Evolution annuelle & YoY \\
-\texttt{{Revenue 3M Moving Avg}} & \texttt{{AVERAGEX(DATESINPERIOD('Dim\_Date'[date\_key], LASTDATE('Dim\_Date'[date\_key]), -3, MONTH), [Total Revenue])}} & Lissage 3 mois & Tendance \\
-\texttt{{Repeat Customer Rate \%}} & \texttt{{DIVIDE([Repeat Customers], [Unique Customers], BLANK())}} & Clients $>1$ cmd & R\'etention \\
-\texttt{{Late Delivery Rate \%}} & \texttt{{DIVIDE([Late Orders], [Delivered With Date], BLANK())}} & Part des retards & SLA \\
-\texttt{{Avg Review Score}} & \texttt{{AVERAGE('Fact\_Reviews'[review\_score])}} & Note moyenne /5 & Avis \\
-\texttt{{Forecast Revenue}} & \texttt{{CALCULATE(SUM('Fact\_Forecast'[value]), 'Fact\_Forecast'[is\_selected]=1)}} & Pr\'evision mod\`ele s\'electionn\'e & Pr\'evision \\
-\bottomrule
-\end{{tabular}}
-\caption{{Extrait des mesures DAX impl\'ement\'ees (r\'ef\'erence compl\`ete : \texttt{{olist\_measures.dax}}).}}
-\label{{tab:dax}}
-\end{{table}}
-
-% =========================================================================
-% 7. TABLEAUX DE BORD ET INTERPRETATION DES RESULTATS
-% =========================================================================
-\section{{R\'ealisation des tableaux de bord et interpr\'etation des r\'esultats}}
-
-Les cinq pages du rapport respectent une charte coh\'erente (\texttt{{\#0F2942}}, \texttt{{\#0E7C7B}}, \texttt{{\#D95D39}}), avec segments synchronis\'es et filtrage crois\'e. Tous les chiffres ci-dessous sont r\'econcili\'es entre CSV, SQLite et DAX (\'ecart $0{{,}}00\text{{ BRL}}$).
-
-\begin{{table}}[H]
-\centering
-\small
-\begin{{tabular}}{{@{{}}lrr@{{}}}}
-\toprule
-Indicateur consolid\'e & Valeur v\'erifi\'ee & Contexte \\
-\midrule
-Commandes totales (tous statuts) & $99\,441$ & $96\,478$ livr\'ees, $625$ annul\'ees \\
-Chiffre d'affaires livr\'e (GMV) & ${fr(kpi['gmv_delivered_brl'])}\text{{ BRL}}$ & $+{fr(kpi['yoy_jan_aug_growth_pct'])}\%$ YoY (janv.--ao\^ut 2018) \\
-Fret livr\'e / Part du fret & ${fr(kpi['freight_delivered_brl'])}\text{{ BRL}}$ & ${fr(kpi['freight_share_pct'])}\%$ de la valeur brute \\
-Panier moyen livr\'e (AOV) & ${fr(kpi['aov_delivered_brl'])}\text{{ BRL}}$ & Hors frais de livraison \\
-Clients uniques / r\'ecurrents & $93\,358$ / $2\,801$ & Taux de r\'e-achat : ${fr(kpi['repeat_rate_delivered_pct'])}\%$ \\
-D\'elai r\'eel vs estim\'e & ${fr(kpi['avg_delivery_days'])}\text{{ j}}$ vs ${fr(kpi['avg_estimated_days'])}\text{{ j}}$ & Marge estim\'ee : $11{{,}}18\text{{ j}}$ \\
-Taux de livraison en retard & ${fr(kpi['late_delivery_rate_pct'])}\%$ & $6\,534$ commandes ($+{fr(kpi['avg_delay_when_late_days'])}\text{{ j}}$ moy.) \\
-Score moyen des avis & ${fr(kpi['avg_review_score'])} / 5$ & $99\,224$ avis d\'edoublonn\'es \\
-\bottomrule
-\end{{tabular}}
-\caption{{Synth\`ese des indicateurs cl\'es r\'econcili\'es (SQLite = CSV = DAX).}}
-\label{{tab:reconcile}}
-\end{{table}}
-
-\subsection{{Page 1 : Vue Executive, tendances et paiements}}
-
-\begin{{figure}}[H]
-    \centering
-    \includegraphics[width=0.92\linewidth]{{../assets/figures/fig01_monthly_gmv.png}}
-    \caption{{\'Evolution mensuelle du chiffre d'affaires livr\'e (20 mois complets, janvier 2017 \`a ao\^ut 2018).}}
-    \label{{fig:gmv}}
-\end{{figure}}
-
-La croissance annuelle atteint $+{fr(kpi['yoy_jan_aug_growth_pct'])}\%$ sur janvier--ao\^ut 2018 ($7{{,}}22\text{{ M BRL}}$ contre $2{{,}}99\text{{ M BRL}}$ en 2017). Novembre 2017 marque le pic du Black Friday ($988\text{{ k BRL}}$ livr\'es), suivi d'un plateau compris entre $830\text{{ k}}$ et $980\text{{ k BRL}}$ par mois en 2018.
-
-\begin{{figure}}[H]
-    \centering
-    \includegraphics[width=0.92\linewidth]{{../assets/figures/fig06_payments_reviews.png}}
-    \caption{{R\'epartition des paiements par mode et distribution des notes clients.}}
-    \label{{fig:pay}}
-\end{{figure}}
-
-La carte de cr\'edit repr\'esente $78{{,}}3\%$ du montant encaiss\'e ($12{{,}}54\text{{ M}}$ sur $16{{,}}01\text{{ M BRL}}$), devant le boleto bancaire ($17{{,}}9\%$). Les avis sont fortement polaris\'es : $57{{,}}8\%$ de $5$ \'etoiles contre $11{{,}}5\%$ de $1$ \'etoile.
-
-\subsection{{Page 2 : Clients et segmentation RFM}}
-
-\begin{{figure}}[H]
-    \centering
-    \includegraphics[width=0.92\linewidth]{{../assets/figures/fig04_rfm_segments.png}}
-    \caption{{Volume de clients uniques et chiffre d'affaires cumul\'e par segment RFM.}}
-    \label{{fig:rfm}}
-\end{{figure}}
-
-La r\'etention constitue la faiblesse principale d'Olist : $97\%$ des acheteurs n'effectuent qu'une commande livr\'ee. Les segments \emph{{Gros acheteurs r\'ecents}} ($3{{,}}87\text{{ M BRL}}$) et \emph{{Anciens forts paniers}} ($3{{,}}82\text{{ M BRL}}$) concentrent le potentiel de r\'eactivation, compl\'et\'es par $992$ clients r\'ecurrents class\'es \emph{{\`A risque}}.
-
-\subsection{{Page 3 : Produits, vendeurs et co\^ut du fret}}
-
-\begin{{figure}}[H]
-    \centering
-    \includegraphics[width=0.92\linewidth]{{../assets/figures/fig02_top_categories.png}}
-    \caption{{Top 10 cat\'egories par chiffre d'affaires livr\'e et part du fret dans la valeur brute.}}
-    \label{{fig:cats}}
-\end{{figure}}
-
-\emph{{Health \& Beauty}} ($1{{,}}23\text{{ M BRL}}$), \emph{{Watches \& Gifts}} ($1{{,}}17\text{{ M}}$) et \emph{{Bed Bath \& Table}} ($1{{,}}02\text{{ M}}$) m\`enent le classement. Les cat\'egories volumineuses (\emph{{Furniture Decor}} $19{{,}}2\%$, \emph{{Housewares}} $18{{,}}9\%$) supportent un poids de fret nettement sup\'erieur \`a la moyenne ($14{{,}}28\%$).
-
-\subsection{{Page 4 : Logistique, d\'elais et satisfaction client}}
-
-\begin{{figure}}[H]
-    \centering
-    \includegraphics[width=0.92\linewidth]{{../assets/figures/fig03_delay_vs_review.png}}
-    \caption{{Impact direct de l'\'ecart par rapport \`a la date estim\'ee sur la note moyenne d'avis.}}
-    \label{{fig:delay}}
-\end{{figure}}
-
-Les commandes livr\'ees tr\`es en avance obtiennent $4{{,}}31/5$ et celles livr\'ees \`a l'heure $4{{,}}16/5$. D\`es $1$ \`a $3$ jours de retard, la note chute \`a $3{{,}}29/5$, puis \`a $2{{,}}10/5$ ($4$--$7$ j) et $1{{,}}68/5$ ($8$--$14$ j). Ce seuil constitue le constat op\'erationnel majeur de l'\'etude.
-
-\begin{{figure}}[H]
-    \centering
-    \includegraphics[width=0.92\linewidth]{{../assets/figures/fig05_states_logistics.png}}
-    \caption{{D\'elai moyen et taux de retard pour les $12$ \'Etats principaux en volume.}}
-    \label{{fig:states}}
-\end{{figure}}
-
-S\~ao Paulo (SP) g\'en\`ere $38{{,}}33\%$ du GMV livr\'e avec un d\'elai moyen de $8{{,}}8$ jours ($4{{,}}5\%$ de retards). Les \'Etats du Nord et du Nordeste (ex. BA, PE, CE) d\'epassent $18$ jours et $9$--$14\%$ de retards.
-
-% =========================================================================
-% 8. CONCLUSION ET RECOMMANDATIONS
-% =========================================================================
-\section{{Conclusion g\'en\'erale et recommandations}}
-
-Le projet couvre l'int\'egralit\'e du cycle BI : extraction de $9$ sources officielles ($1\,550\,922$ lignes brutes), audit qualit\'e document\'e ($1\,334$ d\'elais transporteur n\'egatifs annul\'es, $8$ livraisons sans date isol\'ees), mod\`ele en constellation sans double comptage, $47$ mesures DAX r\'econcili\'ees (\'ecart $0{{,}}00\text{{ BRL}}$), $5$ pages Power BI PBIR, dashboard web interactif (avec onglet Qualit\'e des Donn\'ees) et support de soutenance.
-
-Plan d'action prioris\'e :
-\begin{{enumerate}}
-    \item Logistique critique : alertes SLA transporteurs et micro-stocks hors Sudeste pour r\'eduire les retards sup\'erieurs \`a $3$ jours de $30\%$.
-    \item R\'etention CRM : campagnes post-achat \`a J+30 ciblant les gros acheteurs r\'ecents et les $992$ r\'ecurrents \`a risque pour doubler le taux de r\'e-achat ($3\% \to 6\%$).
-    \item Qualit\'e vendeurs : suivi mensuel du d\'elai de remise au transporteur et alerte d\`es $10\%$ de retards.
-    \item Fret lourd : ren\'egociation tarifaire sur les cat\'egories d\'epassant $16\%$ de part de fret.
-\end{{enumerate}}
-
-\subsection{{Matrice de tra\c{{c}}abilit\'e du cahier des charges}}
-
-\begin{{table}}[H]
-\centering
-\scriptsize
-\begin{{tabular}}{{@{{}}p{{4.4cm}}p{{6.4cm}}p{{4.2cm}}@{{}}}}
-\toprule
-Exigence universitaire & Impl\'ementation / Preuve & Statut \\
-\midrule
-Domaine, sources, KPI & Sections 1--2, \texttt{{data/raw/}} ($1\,550\,922$ lignes), \texttt{{DATA\_QUALITY\_AND\_RECONCILIATION.md}} & V\'erifi\'e \\
-Mod\`ele dimensionnel & Section 3, \texttt{{relationships.tmdl}}, \texttt{{DIMENSIONAL\_MODEL\_REVIEW.md}} & V\'erifi\'e (SQLite) \\
-Power Query / ETL & Section 4, \texttt{{etl\_pipeline.py}}, \texttt{{*.pq}}, \texttt{{ETL\_QUALITY\_REVIEW.md}} & Captures Desktop \`a faire \\
-Mesures DAX ($47$) & Section 6, \texttt{{olist\_measures.dax}}, \texttt{{DAX\_AUDIT.md}} & Audit statique + parit\'e SQL \\
-Tableaux de bord & $5$ pages PBIR + dashboard web clair ($6$ onglets dont DQ) & Rendu web v\'erifi\'e \\
-Pr\'evision \& Agent MCP & \texttt{{forecasting.py}}, \texttt{{mcp\_server.py}} ($8$ outils) & Tests unitaires pass\'es \\
-Livrable binaire \texttt{{.pbix}} & \texttt{{powerbi/Olist\_BI.pbip}} pr\^et \`a ouvrir sous Windows & Manuel (Windows requis) \\
-\bottomrule
-\end{{tabular}}
-\caption{{Tra\c{{c}}abilit\'e des exigences acad\'emiques et statut r\'eel de v\'erification.}}
-\label{{tab:trace}}
-\end{{table}}
-
-% =========================================================================
-% BONUS : PREVISION, AGENT MCP ET PUBLICATION POWER BI SERVICE
-% =========================================================================
-\section{{Bonus : Pr\'evision, agent MCP et Power BI Service}}
-
-\subsection{{Pr\'evision classique 6 mois sans fuite de donn\'ees (\texttt{{Fact\_Forecast}})}}
-
-Huit mod\`eles classiques plus deux ensembles ont \'et\'e \'evalu\'es selon une s\'eparation chronologique stricte en trois phases : \textbf{{Validation}} (\emph{{rolling-origin}} janv.--avr. 2018) pour choisir mod\`ele et poids, \textbf{{Test hold-out}} intact (mai--ao\^ut 2018) pour mesurer la g\'en\'eralisation r\'eelle, puis r\'e-entra\^inement sur $20$ mois complets pour l'horizon de $6$ mois (sept. 2018--f\'ev. 2019).
-
-\begin{{figure}}[H]
-    \centering
-    \includegraphics[width=0.88\linewidth]{{../assets/figures/fig07_forecast_ensemble.png}}
-    \caption{{Benchmark sans fuite de donn\'ees : Validation, Test hold-out et horizon $6$ mois.}}
-    \label{{fig:fc}}
-\end{{figure}}
-
-\begin{{table}}[H]
-\centering
-\scriptsize
-\begin{{tabular}}{{@{{}}lrrrr@{{}}}}
-\toprule
-Mod\`ele statistique & WAPE Val & WAPE Test & MAPE Test & MAE Test (BRL) \\
-\midrule
-{fc_table}
-\bottomrule
-\end{{tabular}}
-\caption{{Comparaison Validation vs Test hold-out (* mod\`ele retenu sur Validation uniquement).}}
-\label{{tab:fc}}
-\end{{table}}
-
-Analyse critique : sur la phase de croissance (janv.--avr. 2018), \texttt{{Ensemble\_Top3\_Val}} domine la Validation ($5{{,}}14\%$ WAPE). Mais sur le plateau mai--ao\^ut 2018, l'extrapolation de tendance surestime la demande ($14{{,}}86\%$ WAPE en Test) alors que les mod\`eles de niveau dominent (\textbf{{Naive $4{{,}}71\%$}}, \textbf{{SES $5{{,}}22\%$}}, \textbf{{Theta $9{{,}}13\%$}}). En production, utiliser \texttt{{SES}}/\texttt{{Naive}} comme sc\'enario central conservateur et \texttt{{Ensemble\_Top3\_Val}} comme sc\'enario haut. Les intervalles utilisent $s = 82\,199\text{{ BRL}}$ sur $n = 8$ r\'esidus hors \'echantillon (approximation gaussienne $\sqrt{{h}}$).
-
-\subsection{{Agent MCP typ\'e et publication Power BI Service}}
-
-Le module \texttt{{ai\_agent/mcp\_server.py}} expose $8$ outils Python Pydantic ex\'ecutant des requ\^etes SQL param\'etr\'ees en lecture seule sur SQLite (aucun \emph{{fan-out}} apr\`es pr\'e-agr\'egation des avis et des articles). Les $7$ questions m\'etier de r\'ef\'erence et le rejet des injections passent dans \texttt{{test\_mcp\_server.py}} (le serveur stdio requiert le package optionnel \texttt{{mcp}}). Pour le livrable \texttt{{.pbix}} et le bonus Power BI Service : ouvrir \texttt{{powerbi/Olist\_BI.pbip}} sous Windows, actualiser, enregistrer sous \texttt{{Olist\_BI.pbix}} et joindre les captures Desktop.
-
-% =========================================================================
-% REFERENCES BIBLIOGRAPHIQUES
-% =========================================================================
-\section{{R\'ef\'erences}}
-
-\begin{{enumerate}}
-    \item Olist, \emph{{Brazilian E-Commerce Public Dataset}}, \url{{https://github.com/olist/work-at-olist-data}}.
-    \item Kaggle, \emph{{Brazilian E-Commerce Public Dataset by Olist}}, \url{{https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce}}.
-    \item Microsoft Learn, \emph{{Power BI Projects (PBIP), TMDL et PBIR}}, \url{{https://learn.microsoft.com/en-us/power-bi/developer/projects/projects-overview}}.
-\end{{enumerate}}
-
-\end{{document}}
-"""
-    OUT_TEX.write_text(tex, encoding="utf-8")
-    print(f"Wrote LaTeX report: {OUT_TEX} ({OUT_TEX.stat().st_size:,} B)")
+    OUT_TEX.parent.mkdir(parents=True, exist_ok=True)
+    OUT_TEX.write_text(build_tex(), encoding="utf-8")
+    print(f"Wrote {OUT_TEX}")
 
 
 if __name__ == "__main__":

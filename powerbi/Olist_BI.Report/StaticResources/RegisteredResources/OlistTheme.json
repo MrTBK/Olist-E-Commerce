@@ -1,34 +1,31 @@
 {
-  "name": "Olist Executive IBCS",
+  "name": "Olist Simple Academic",
   "dataColors": [
-    "#0F2942",
-    "#0E7C7B",
-    "#D95D39",
+    "#0F4C81",
+    "#2B7A78",
+    "#D9534F",
     "#E09F3E",
-    "#3B82A6",
-    "#44C088",
+    "#4F81BD",
     "#64748B",
-    "#B56576"
+    "#3A86FF",
+    "#9B5DE5"
   ],
-  "background": "#F8FAFC",
-  "foreground": "#0F172A",
-  "tableAccent": "#0E7C7B",
-  "good": "#44C088",
+  "background": "#F5F7FA",
+  "foreground": "#1E293B",
+  "tableAccent": "#0F4C81",
+  "good": "#2B7A78",
   "neutral": "#E09F3E",
-  "bad": "#ED7373",
-  "maximum": "#0E7C7B",
-  "center": "#E2E8F0",
-  "minimum": "#D95D39",
+  "bad": "#D9534F",
   "textClasses": {
     "title": {
       "fontFace": "Segoe UI Semibold",
       "fontSize": 11,
-      "color": "#0F2942"
+      "color": "#0F4C81"
     },
     "header": {
       "fontFace": "Segoe UI Semibold",
       "fontSize": 10,
-      "color": "#0F172A"
+      "color": "#1E293B"
     },
     "label": {
       "fontFace": "Segoe UI",
@@ -37,8 +34,8 @@
     },
     "callout": {
       "fontFace": "Segoe UI Bold",
-      "fontSize": 24,
-      "color": "#0F2942"
+      "fontSize": 22,
+      "color": "#0F4C81"
     }
   },
   "visualStyles": {
@@ -60,10 +57,10 @@
             "show": true,
             "color": {
               "solid": {
-                "color": "#CBD5E1"
+                "color": "#D6DEE8"
               }
             },
-            "radius": 8,
+            "radius": 6,
             "width": 1
           }
         ],
@@ -77,7 +74,7 @@
             "show": true,
             "fontColor": {
               "solid": {
-                "color": "#0F2942"
+                "color": "#0F4C81"
               }
             },
             "fontSize": 11,
@@ -100,7 +97,7 @@
             "fontFamily": "Segoe UI Bold",
             "color": {
               "solid": {
-                "color": "#0F2942"
+                "color": "#0F4C81"
               }
             }
           }
@@ -114,7 +111,7 @@
             "show": true,
             "fontColor": {
               "solid": {
-                "color": "#0F2942"
+                "color": "#0F4C81"
               }
             },
             "textSize": 9
@@ -128,150 +125,6 @@
               }
             },
             "textSize": 9
-          }
-        ]
-      }
-    },
-    "clusteredBarChart": {
-      "*": {
-        "categoryAxis": [
-          {
-            "showAxisTitle": false,
-            "fontSize": 9,
-            "labelColor": {
-              "solid": {
-                "color": "#334155"
-              }
-            }
-          }
-        ],
-        "valueAxis": [
-          {
-            "showAxisTitle": false,
-            "gridlineShow": true,
-            "gridlineColor": {
-              "solid": {
-                "color": "#E2E8F0"
-              }
-            }
-          }
-        ],
-        "labels": [
-          {
-            "show": true,
-            "fontSize": 8,
-            "color": {
-              "solid": {
-                "color": "#0F2942"
-              }
-            }
-          }
-        ]
-      }
-    },
-    "clusteredColumnChart": {
-      "*": {
-        "categoryAxis": [
-          {
-            "showAxisTitle": false,
-            "fontSize": 9,
-            "labelColor": {
-              "solid": {
-                "color": "#334155"
-              }
-            }
-          }
-        ],
-        "valueAxis": [
-          {
-            "showAxisTitle": false,
-            "gridlineShow": true,
-            "gridlineColor": {
-              "solid": {
-                "color": "#E2E8F0"
-              }
-            }
-          }
-        ],
-        "labels": [
-          {
-            "show": true,
-            "fontSize": 8,
-            "color": {
-              "solid": {
-                "color": "#0F2942"
-              }
-            }
-          }
-        ]
-      }
-    },
-    "lineChart": {
-      "*": {
-        "categoryAxis": [
-          {
-            "showAxisTitle": false,
-            "fontSize": 9
-          }
-        ],
-        "valueAxis": [
-          {
-            "showAxisTitle": false,
-            "gridlineShow": true,
-            "gridlineColor": {
-              "solid": {
-                "color": "#E2E8F0"
-              }
-            }
-          }
-        ],
-        "legend": [
-          {
-            "show": true,
-            "position": "Top"
-          }
-        ]
-      }
-    },
-    "lineClusteredColumnComboChart": {
-      "*": {
-        "categoryAxis": [
-          {
-            "showAxisTitle": false,
-            "fontSize": 9
-          }
-        ],
-        "valueAxis": [
-          {
-            "showAxisTitle": false,
-            "gridlineShow": true,
-            "gridlineColor": {
-              "solid": {
-                "color": "#E2E8F0"
-              }
-            }
-          }
-        ],
-        "legend": [
-          {
-            "show": true,
-            "position": "Top"
-          }
-        ]
-      }
-    },
-    "donutChart": {
-      "*": {
-        "legend": [
-          {
-            "show": true,
-            "position": "Right"
-          }
-        ],
-        "labels": [
-          {
-            "show": true,
-            "labelStyle": "Data value, percent of total"
           }
         ]
       }
@@ -298,7 +151,7 @@
             },
             "backColor": {
               "solid": {
-                "color": "#0F2942"
+                "color": "#0F4C81"
               }
             },
             "fontSize": 9

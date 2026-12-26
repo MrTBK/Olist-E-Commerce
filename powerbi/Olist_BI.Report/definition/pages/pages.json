@@ -4,8 +4,7 @@
     "pg01Executive",
     "pg02Customers",
     "pg03ProductsSellers",
-    "pg04Logistics",
-    "pg05Forecast"
+    "pg04Logistics"
   ],
   "activePageName": "pg01Executive"
 }

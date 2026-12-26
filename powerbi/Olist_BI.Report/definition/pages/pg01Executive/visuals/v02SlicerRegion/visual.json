@@ -23,11 +23,11 @@
                       "Entity": "Dim_Customer"
                     }
                   },
-                  "Property": "customer_macro_region"
+                  "Property": "macro_region"
                 }
               },
-              "queryRef": "Dim_Customer.customer_macro_region",
-              "nativeQueryRef": "customer_macro_region"
+              "queryRef": "Dim_Customer.macro_region",
+              "nativeQueryRef": "macro_region"
             }
           ]
         }
